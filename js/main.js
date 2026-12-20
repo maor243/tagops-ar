@@ -37,7 +37,7 @@ applyOpts();
 
 function myName() {
   const n = nameIn.value.trim().slice(0, 12);
-  if (!n) { $('start-msg').textContent = 'Pick a tag name first.'; nameIn.focus(); return null; }
+  if (!n) { $('start-msg').textContent = 'קודם בחרו שם שחקן.'; nameIn.focus(); return null; }
   store.set('name', n); playerName = n; return n;
 }
 
@@ -47,7 +47,7 @@ $('in-code').addEventListener('input', (e) => (e.target.value = e.target.value.t
 $('btn-create').onclick = () => begin('create');
 $('btn-join').onclick = () => {
   const c = $('in-code').value.trim();
-  if (c.length !== 5) { $('start-msg').textContent = 'Room codes have 5 characters.'; return; }
+  if (c.length !== 5) { $('start-msg').textContent = 'לקוד החדר יש 5 תווים.'; return; }
   begin('join', c);
 };
 $('btn-practice').onclick = () => begin('practice');
@@ -65,17 +65,17 @@ function begin(action, code) {
 
 $('btn-perm').onclick = async () => {
   unlockAudio();
-  $('perm-msg').textContent = 'Starting camera…';
+  $('perm-msg').textContent = 'מפעיל מצלמה…';
   if (!navigator.mediaDevices?.getUserMedia) {
-    $('perm-msg').textContent = 'This browser cannot use the camera here. Open the link in Safari (iPhone) or Chrome (Android).';
+    $('perm-msg').textContent = 'הדפדפן הזה לא יכול להשתמש במצלמה. פתחו את הקישור בספארי (אייפון) או בכרום (אנדרואיד).';
     return;
   }
   try { await camera.start(opts.desktop); afterCamera(); }
   catch (e) {
     console.error(e);
     $('perm-msg').textContent = e.name === 'NotAllowedError'
-      ? 'Camera blocked. Allow camera access for this site in your browser settings, then try again.'
-      : 'Could not start the camera: ' + (e.message || e.name);
+      ? 'המצלמה חסומה. אשרו גישה למצלמה לאתר הזה בהגדרות הדפדפן ונסו שוב.'
+      : 'לא הצלחנו להפעיל את המצלמה: ' + (e.message || e.name);
   }
 };
 $('btn-perm-cancel').onclick = () => show('screen-start');
@@ -91,35 +91,35 @@ async function afterCamera() {
   renderLobby();
   net.on('msg', lobbyMsg);
   net.on('open', () => net.send({ t: 'hello', name: playerName }));
-  net.on('peerLeft', () => { if (!game) { opName = null; renderLobby(); $('lobby-status').textContent = 'Opponent left. Waiting…'; } });
+  net.on('peerLeft', () => { if (!game) { opName = null; renderLobby(); $('lobby-status').textContent = 'היריב יצא. ממתינים…'; } });
   net.on('error', (e) => { if (!game) $('lobby-status').textContent = e.message || String(e.type || e); });
   try {
     if (action === 'create') {
       const c = await net.host();
       $('lobby-code').textContent = c; renderQR(c);
-      $('lobby-status').textContent = 'Waiting for opponent to join…';
+      $('lobby-status').textContent = 'ממתינים שהיריב יצטרף…';
     } else {
       $('lobby-code').textContent = code.toUpperCase(); renderQR(code.toUpperCase());
-      $('lobby-status').textContent = 'Joining room…';
+      $('lobby-status').textContent = 'מצטרף לחדר…';
       await net.join(code);
-      $('lobby-status').textContent = 'Connected! Waiting for the host to start.';
+      $('lobby-status').textContent = 'מחובר! ממתינים שהמארח יתחיל.';
     }
-  } catch (e) { $('lobby-status').textContent = e.message || 'Connection failed.'; }
+  } catch (e) { $('lobby-status').textContent = e.message || 'החיבור נכשל.'; }
 }
 
 function lobbyMsg(m) {
-  if (m.t === 'hello') { opName = String(m.name || 'Opponent').slice(0, 12); sfx.join(); renderLobby(); }
+  if (m.t === 'hello') { opName = String(m.name || 'יריב').slice(0, 12); sfx.join(); renderLobby(); }
   if (m.t === 'go' && !game) startGame();
 }
 
 function renderLobby() {
   const me = playerName;
-  const rows = [`<li>${esc(me)} <em>${net?.role === 'host' ? 'HOST · YOU' : 'YOU'}</em></li>`];
-  rows.push(opName ? `<li>${esc(opName)} <em>${net?.role === 'host' ? 'JOINED' : 'HOST'}</em></li>` : `<li style="opacity:.5">Waiting for player… <em></em></li>`);
+  const rows = [`<li>${esc(me)} <em>${net?.role === 'host' ? 'מארח · אתה' : 'אתה'}</em></li>`];
+  rows.push(opName ? `<li>${esc(opName)} <em>${net?.role === 'host' ? 'הצטרף' : 'מארח'}</em></li>` : `<li style="opacity:.5">ממתינים לשחקן… <em></em></li>`);
   $('lobby-players').innerHTML = rows.join('');
   const canStart = net?.role === 'host' && opName;
   $('btn-start-match').classList.toggle('hidden', !canStart);
-  if (canStart) $('lobby-status').textContent = 'Ready! Spread out, then tap Start match.';
+  if (canStart) $('lobby-status').textContent = 'מוכנים! התפזרו בבית ולחצו התחל משחק.';
 }
 
 function renderQR(code) {
@@ -143,7 +143,7 @@ function startGame() {
 }
 
 function startPractice() {
-  net?.close(); net = new PracticeNet(); opName = 'TARGET';
+  net?.close(); net = new PracticeNet(); opName = 'מטרה';
   show('screen-game');
   goLandscapeFullscreen(); keepAwake(true);
   camera.video.play().catch(() => {});
@@ -170,7 +170,7 @@ window.__tagops = () => game; // debug handle
 const qp = new URLSearchParams(location.search).get('room');
 if (qp) {
   $('join-box').classList.remove('hidden'); $('in-code').value = qp.toUpperCase().slice(0, 5);
-  $('start-msg').textContent = nameIn.value ? 'Tap Join to enter the room.' : 'Enter your tag name, then tap Join.';
+  $('start-msg').textContent = nameIn.value ? 'לחצו הצטרף כדי להיכנס לחדר.' : 'כתבו שם שחקן ולחצו הצטרף.';
 }
 
 // ---------- PWA ----------

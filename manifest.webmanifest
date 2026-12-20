@@ -1,7 +1,9 @@
 {
   "name": "TAG OPS AR",
   "short_name": "TAG OPS",
-  "description": "Real-life AR laser tag in your browser.",
+  "description": "לייזר טאג אמיתי בדפדפן.",
+  "lang": "he",
+  "dir": "rtl",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",

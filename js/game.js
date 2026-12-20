@@ -15,7 +15,7 @@ export class Game {
   constructor({ camera, net, myName, opName, onExit }) {
     this.cam = camera; this.net = net; this.role = net.role; this.onExit = onExit;
     this.me = { name: myName, health: new Health(), stats: newStats() };
-    this.op = { name: opName || 'Opponent', hp: RULES.maxHp, shield: RULES.maxShield, online: true, stats: null };
+    this.op = { name: opName || 'יריב', hp: RULES.maxHp, shield: RULES.maxShield, online: true, stats: null };
     this.scores = { host: 0, guest: 0 };
     this.round = 0; this.state = 'idle'; this.roundEndsAt = 0;
     this.arsenal = new Arsenal(); this.view = new WeaponView(); this.hud = new Hud();
@@ -36,7 +36,7 @@ export class Game {
     $('loading-ai').classList.remove('hidden');
     const ok = await this.detector.init();
     $('loading-ai').classList.add('hidden');
-    if (!ok) this.hud.center('Player detection failed to load', 4000);
+    if (!ok) this.hud.center('זיהוי השחקנים לא נטען', 4000);
   }
 
   // ---------------- wiring ----------------
@@ -63,7 +63,7 @@ export class Game {
     this.net.on('msg', (m) => this._onMsg(m));
     this.net.on('peerLeft', () => {
       this.op.online = false; this._players();
-      if (this.state !== 'over') this.hud.center('Opponent disconnected…', 0);
+      if (this.state !== 'over') this.hud.center('היריב התנתק…', 0);
     });
     this.net.on('open', () => { this.op.online = true; this._players(); this.hud.hideCenter(); this.net.send({ t: 'hello', name: this.me.name }); });
     this._bindControls();
@@ -150,7 +150,7 @@ export class Game {
     if (this.pickups.onMessage(m)) return;
     switch (m.t) {
       case 'hello':
-        this.op.name = String(m.name || 'Opponent').slice(0, 12); this.op.online = true; this._players();
+        this.op.name = String(m.name || 'יריב').slice(0, 12); this.op.online = true; this._players();
         if (this.isHost && this.round > 0 && this.state !== 'over') this._hostBeginRound(); // re-sync after reconnect
         break;
       case 'state': this.op.hp = m.hp; this.op.shield = m.shield; this._players(); break;
@@ -171,14 +171,14 @@ export class Game {
       case 'roundStart': this._onRoundStart(m.n, m.scores); break;
       case 'roundEnd': this._onRoundEnd(m); break;
       case 'stats': this.op.stats = m.stats; if (this.state === 'over') this._renderFinal(); break;
-      case 'rematch': if (this.isHost) this.startMatch(); else $('fin-msg').textContent = 'Opponent wants a rematch!'; break;
+      case 'rematch': if (this.isHost) this.startMatch(); else $('fin-msg').textContent = 'היריב רוצה משחק חוזר!'; break;
     }
   }
   _setFireOff() { this._releaseAll?.(); }
 
   // ---------------- host referee ----------------
   startMatch() {
-    if (!this.isHost) { this.net.send({ t: 'rematch' }); $('fin-msg').textContent = 'Waiting for host…'; return; }
+    if (!this.isHost) { this.net.send({ t: 'rematch' }); $('fin-msg').textContent = 'ממתינים למארח…'; return; }
     this.scores = { host: 0, guest: 0 }; this.round = 0;
     this.net.send({ t: 'matchStart' }); this._onMatchStart();
     this._hostBeginRound();
@@ -226,9 +226,9 @@ export class Game {
     let c = RULES.startCountdown;
     const step = () => {
       if (!this.running || this.round !== n) return;
-      if (c > 0) { this.hud.center(`ROUND ${n} · ${c}`, 900); sfx.beep(false); c--; setTimeout(step, 1000); }
+      if (c > 0) { this.hud.center(`סיבוב ${n} · ${c}`, 900); sfx.beep(false); c--; setTimeout(step, 1000); }
       else {
-        this.hud.center('FIGHT!', 900); sfx.beep(true);
+        this.hud.center('קדימה!', 900); sfx.beep(true);
         this.state = 'live'; this.roundEndsAt = performance.now() + RULES.roundSeconds * 1000; this._setFire?.();
       }
     };
@@ -246,19 +246,19 @@ export class Game {
       if (won) this.me.stats.kills++;
     }
     const t = $('ro-title');
-    t.textContent = draw ? 'DRAW' : won ? 'VICTORY' : 'DEFEAT';
+    t.textContent = draw ? 'תיקו' : won ? 'ניצחון' : 'הפסד';
     t.className = 'ro-title ' + (draw ? '' : won ? 'win' : 'lose');
     $('ro-sub').innerHTML = m.reason === 'kill'
-      ? `<b>${esc(m.killer)}</b> eliminated <b>${esc(m.victim)}</b>${m.head ? ' with a headshot' : ''}`
-      : (draw ? 'Time up — even fight' : `Time up — <b>${esc(won ? this.me.name : this.op.name)}</b> had more health`);
-    $('ro-score').innerHTML = `${esc(this.me.name)} <b style="color:var(--amber)">${this.scores[this.role]}</b> : <b>${this.scores[this.opRole]}</b> ${esc(this.op.name)}`;
+      ? `<b><bdi>${esc(m.killer)}</bdi></b> חיסל את <b><bdi>${esc(m.victim)}</bdi></b>${m.head ? ' בירייה לראש' : ''}`
+      : (draw ? 'הזמן נגמר — תיקו' : `הזמן נגמר — ל<b><bdi>${esc(won ? this.me.name : this.op.name)}</bdi></b> נשארו יותר חיים`);
+    $('ro-score').innerHTML = `<span class="sc-line"><bdi>${esc(this.me.name)}</bdi><b style="color:var(--amber)">${this.scores[this.role]}</b><em>:</em><b>${this.scores[this.opRole]}</b><bdi>${esc(this.op.name)}</bdi></span>`;
     $('round-overlay').classList.remove('hidden');
     draw ? sfx.beep(false) : won ? sfx.victory() : sfx.defeat();
     navigator.vibrate?.(won ? [40, 60, 40] : 300);
 
     let n = RULES.respawnSeconds;
     const cnt = $('ro-count');
-    const tick = () => { cnt.textContent = m.over ? 'Match over' : `Respawn in ${n}…`; n--; };
+    const tick = () => { cnt.textContent = m.over ? 'המשחק נגמר' : `חוזרים לחיים בעוד ${n}…`; n--; };
     clearInterval(this._roTimer); tick(); this._roTimer = setInterval(tick, 1000);
     if (m.over) {
       this.net.send({ t: 'stats', stats: this.me.stats });
@@ -269,12 +269,12 @@ export class Game {
   _renderFinal() {
     const ov = $('final-overlay');
     const won = this.scores[this.role] > this.scores[this.opRole];
-    const t = $('fin-title'); t.textContent = won ? 'MATCH WON' : 'MATCH LOST'; t.className = 'ro-title ' + (won ? 'win' : 'lose');
+    const t = $('fin-title'); t.textContent = won ? 'ניצחת במשחק' : 'הפסדת במשחק'; t.className = 'ro-title ' + (won ? 'win' : 'lose');
     const row = (name, score, s, me) => {
       const acc = s && s.shots ? Math.round(s.hits / s.shots * 100) + '%' : '—';
-      return `<tr class="${me ? 'me' : ''}"><td>${esc(name)}</td><td>${score}</td><td>${s ? s.kills : '—'}</td><td>${s ? s.dmg : '—'}</td><td>${acc}</td><td>${s ? s.heads : '—'}</td></tr>`;
+      return `<tr class="${me ? 'me' : ''}"><td><bdi>${esc(name)}</bdi></td><td>${score}</td><td>${s ? s.kills : '—'}</td><td>${s ? s.dmg : '—'}</td><td>${acc}</td><td>${s ? s.heads : '—'}</td></tr>`;
     };
-    $('fin-table').innerHTML = `<tr><th>Player</th><th>Rounds</th><th>Kills</th><th>Damage</th><th>Accuracy</th><th>Headshots</th></tr>` +
+    $('fin-table').innerHTML = `<tr><th>שחקן</th><th>סיבובים</th><th>חיסולים</th><th>נזק</th><th>דיוק</th><th>פגיעות ראש</th></tr>` +
       row(this.me.name, this.scores[this.role], this.me.stats, true) +
       row(this.op.name, this.scores[this.opRole], this.op.stats, false);
     ov.classList.remove('hidden');

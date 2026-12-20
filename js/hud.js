@@ -33,7 +33,7 @@ export class Hud {
     this.el.mag.textContent = w.mag; this.el.res.textContent = w.reserve;
     this.el.ammo.classList.toggle('empty', w.mag === 0);
     this.el.prompt.classList.toggle('hidden', !(w.mag === 0 && !arsenal.reloading));
-    this.el.prompt.textContent = w.reserve > 0 ? 'RELOADING SOON · TAP RELOAD' : 'OUT OF AMMO · SWAP';
+    this.el.prompt.textContent = w.reserve > 0 ? 'נגמרה המחסנית · טעינה' : 'אין תחמושת · החליפו נשק';
     if (this._iconKind !== w.def.id) { this.el.icon.innerHTML = ICONS[w.def.id]; this._iconKind = w.def.id; }
   }
   reloadProgress(p) {
@@ -48,7 +48,7 @@ export class Hud {
     sec = Math.max(0, Math.ceil(sec));
     this.el.timer.textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
     this.el.timer.classList.toggle('low', sec <= 20);
-    this.el.round.textContent = `ROUND ${round}`;
+    this.el.round.textContent = `סיבוב ${round}`;
   }
   score(me, op) { this.el.scMe.textContent = me; this.el.scOp.textContent = op; }
 
@@ -68,7 +68,7 @@ export class Hud {
     setTimeout(() => d.remove(), 6000);
   }
   kill(killer, victim, head) {
-    this.killfeed(`<b>${esc(killer)}</b> eliminated <span class="v">${esc(victim)}</span>${head ? ' ◎' : ''}`);
+    this.killfeed(`<b><bdi>${esc(killer)}</bdi></b> חיסל את <span class="v"><bdi>${esc(victim)}</bdi></span>${head ? ' ◎' : ''}`);
   }
 
   hitMarker(head) {

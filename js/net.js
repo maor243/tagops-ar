@@ -13,7 +13,7 @@ export class PeerNet extends Emitter {
   constructor() { super(); this.peer = null; this.conn = null; this.role = null; this.code = null; }
 
   _newPeer(id) {
-    if (!window.Peer) throw new Error('Network library failed to load. Check your internet.');
+    if (!window.Peer) throw new Error('רכיב הרשת לא נטען. בדקו את החיבור לאינטרנט.');
     return new window.Peer(id, { debug: 1 });
   }
 
@@ -44,13 +44,13 @@ export class PeerNet extends Emitter {
       const p = this._newPeer();
       let done = false;
       const fail = (e) => { if (!done) { done = true; reject(e); } else this.emit('error', e); };
-      p.on('error', (e) => fail(e.type === 'peer-unavailable' ? new Error('Room not found. Check the code.') : e));
+      p.on('error', (e) => fail(e.type === 'peer-unavailable' ? new Error('החדר לא נמצא. בדקו את הקוד.') : e));
       p.on('open', () => {
         this.peer = p;
         const c = p.connect(PREFIX + this.code, { reliable: true });
         this._bind(c);
         c.on('open', () => { if (!done) { done = true; resolve(); } });
-        setTimeout(() => fail(new Error('Could not reach the room. Are both phones online?')), 15000);
+        setTimeout(() => fail(new Error('אי אפשר להגיע לחדר. ששני הטלפונים מחוברים לאינטרנט?')), 15000);
       });
     });
   }
@@ -58,7 +58,7 @@ export class PeerNet extends Emitter {
   _bind(c) {
     this.conn = c;
     c.on('open', () => this.emit('open'));
-    c.on('data', (m) => { if (m && m.t === 'full') { this.emit('error', new Error('Room is full')); return; } this.emit('msg', m); });
+    c.on('data', (m) => { if (m && m.t === 'full') { this.emit('error', new Error('החדר מלא')); return; } this.emit('msg', m); });
     c.on('close', () => { if (this.conn === c) { this.conn = null; this.emit('peerLeft'); } });
     c.on('error', (e) => this.emit('error', e));
   }
@@ -78,7 +78,7 @@ export class PracticeNet extends Emitter {
     this.bot = new Health();
   }
   get connected() { return true; }
-  start() { setTimeout(() => { this.emit('open'); this.emit('msg', { t: 'hello', name: 'TARGET', bot: true }); }, 50); }
+  start() { setTimeout(() => { this.emit('open'); this.emit('msg', { t: 'hello', name: 'מטרה', bot: true }); }, 50); }
   send(m) {
     setTimeout(() => {
       if (m.t === 'hit') {
