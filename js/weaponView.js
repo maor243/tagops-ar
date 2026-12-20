@@ -102,8 +102,11 @@ export class WeaponView {
       document.body.classList.add('reloading');
     } else document.body.classList.remove('reloading');
 
-    const tx = sx + R.x * 0.6, ty = sy + R.x * 0.5 + R.y * 0.4 + tilt * 60;
-    this.rig.style.transform = `translate(${tx}px, calc(${ty}px + ${drop}%)) rotate(${rot + R.r * 0.6 - tilt * 22}deg)`;
+    // gun held forward: recoil pushes it back/down toward you and the muzzle climbs a little
+    const tx = sx * 0.8 + R.r * 0.8;
+    const ty = sy + R.x * 0.9 - R.y * 0.15 + tilt * 60;
+    const sc = 1 + R.x * 0.004;
+    this.rig.style.transform = `translate(${tx}px, calc(${ty}px + ${drop}%)) rotate(${rot * 0.6 + R.r * 0.25 - tilt * 16}deg) scale(${sc})`;
     // ADS: much steadier
     this.adsModel.style.transform = `translate(${sx * 0.15}px, ${sy * 0.15 - R.y * 0.25 + R.x * 0.3}px) rotate(${R.r * 0.15}deg)`;
   }

@@ -1,7 +1,7 @@
 // App shell: screens, start menu, permission, lobby. Creates a Game when the match starts.
 import { store } from './storage.js';
 import { unlockAudio, setSound, sfx } from './audio.js';
-import { Camera, keepAwake, goLandscapeFullscreen, exitFullscreen } from './camera.js';
+import { Camera, keepAwake, goLandscapeFullscreen, exitFullscreen, isMobile } from './camera.js';
 import { PeerNet, PracticeNet } from './net.js';
 import { Game } from './game.js';
 import { esc } from './hud.js';
@@ -21,7 +21,7 @@ const nameIn = $('in-name');
 nameIn.value = store.get('name', '');
 nameIn.addEventListener('input', () => store.set('name', nameIn.value.trim()));
 const opts = {
-  sound: store.get('sound', true), tapfire: store.get('tapfire', false), desktop: store.get('desktop', !('ontouchstart' in window)),
+  sound: store.get('sound', true), tapfire: store.get('tapfire', false), desktop: isMobile() ? false : store.get('desktop', true),
 };
 function applyOpts() {
   setSound(opts.sound);
@@ -34,6 +34,8 @@ function applyOpts() {
 [['opt-sound', 'sound'], ['opt-sound-2', 'sound'], ['opt-tapfire', 'tapfire'], ['opt-tapfire-2', 'tapfire'], ['opt-desktop', 'desktop']]
   .forEach(([id, k]) => $(id).addEventListener('change', (e) => { opts[k] = e.target.checked; applyOpts(); }));
 applyOpts();
+// The desktop webcam test is for computers only: phones always use the rear camera.
+if (isMobile()) $('opt-desktop').closest('label').classList.add('hidden');
 
 function myName() {
   const n = nameIn.value.trim().slice(0, 12);

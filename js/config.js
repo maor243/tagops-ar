@@ -12,7 +12,7 @@ export const RULES = {
 export const WEAPONS = {
   rifle: {
     id: 'rifle', name: 'AR-7 CARBINE',
-    mag: 30, reserve: 90, auto: true, rpm: 480,          // ~8 shots/sec
+    mag: 30, reserve: 60, auto: true, rpm: 480,          // ~8 shots/sec
     reload: 2500, swapIn: 520,
     dmgBody: 20, dmgHead: 40,
     spreadHip: 30, spreadAds: 5, bloomPerShot: 5, bloomMax: 26,  // px (screen)

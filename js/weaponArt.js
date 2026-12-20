@@ -21,18 +21,17 @@ const DEFS = `
   <radialGradient id="gGlass" cx=".35" cy=".3" r=".9">
     <stop offset="0" stop-color="#bfe3ff" stop-opacity=".22"/><stop offset=".6" stop-color="#7aa7c9" stop-opacity=".08"/>
     <stop offset="1" stop-color="#ff8a5a" stop-opacity=".12"/></radialGradient>
-  <filter id="fTex" x="0" y="0" width="100%" height="100%">
-    <feTurbulence type="fractalNoise" baseFrequency="1.4" numOctaves="2" seed="3" result="n"/>
-    <feColorMatrix in="n" type="matrix" values="0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 .22 0" result="g"/>
-    <feComposite in="g" in2="SourceGraphic" operator="in" result="t"/>
-    <feBlend in="SourceGraphic" in2="t" mode="overlay"/>
-  </filter>
   <pattern id="pRail" width="14" height="14" patternUnits="userSpaceOnUse">
     <rect width="14" height="14" fill="#202428"/><rect x="2" y="0" width="8" height="9" fill="#3e454c"/><rect x="2" y="0" width="8" height="2" fill="#626b74"/></pattern>
   <pattern id="pGrip" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
     <rect width="6" height="6" fill="none"/><rect width="3" height="3" fill="#000" opacity=".28"/></pattern>
 </defs>`;
 
+const FLASH_FWD = (x, y) => `
+<g class="mflash" style="opacity:0">
+  <circle cx="${x}" cy="${y}" r="46" fill="url(#gFlash)"/>
+  <polygon points="${x},${y-40} ${x+9},${y-6} ${x+40},${y} ${x+9},${y+6} ${x},${y+22} ${x-9},${y+6} ${x-40},${y} ${x-9},${y-6}" fill="#ffe7a0" opacity=".9"/>
+</g>`;
 const flash = (x, y, s = 1) => `
 <g class="mflash" transform="translate(${x} ${y}) scale(${s})" style="opacity:0">
   <ellipse cx="-60" cy="0" rx="95" ry="34" fill="url(#gFlash)"/>
@@ -41,106 +40,81 @@ const flash = (x, y, s = 1) => `
   <circle r="26" fill="url(#gFlash)"/>
 </g>`;
 
-// ---------------- Rifle (hip) ----------------
+// ---------------- Rifle (hip) — held forward, seen from behind ----------------
+// viewBox 600x400; the muzzle is at (300,18), just under the screen centre.
 export const RIFLE_HIP = `
-<svg viewBox="0 0 800 560" xmlns="http://www.w3.org/2000/svg">${DEFS}
-<g transform="translate(70 70) rotate(17)">
-  <!-- left arm (support hand under handguard) -->
-  <path d="M190 250 C 170 330, 120 470, 60 640 L 250 700 C 280 520, 300 380, 300 262 Z" fill="url(#gSleeve)"/>
-  <g filter="url(#fTex)">
-    <!-- muzzle device + barrel -->
-    <rect x="0" y="186" width="40" height="28" rx="4" fill="url(#gM)"/>
-    <rect x="8" y="190" width="4" height="10" fill="#050606"/><rect x="18" y="190" width="4" height="10" fill="#050606"/><rect x="28" y="190" width="4" height="10" fill="#050606"/>
-    <rect x="38" y="191" width="112" height="18" fill="url(#gM)"/>
-    <!-- handguard -->
-    <path d="M140 172 H 365 V 236 H 150 Q 140 236 140 226 Z" fill="url(#gP)"/>
-    <g fill="#0b0c0b">${[0,1,2,3,4].map(i=>`<rect x="${165+i*38}" y="200" width="26" height="9" rx="4.5"/>`).join('')}</g>
-    <rect x="140" y="226" width="225" height="4" fill="#000" opacity=".35"/>
-    <!-- top rail -->
-    <rect x="140" y="158" width="390" height="15" fill="url(#pRail)"/>
-    <!-- folding front sight -->
-    <path d="M150 158 l6 -16 h14 l4 16 z" fill="url(#gM)"/>
-    <!-- upper receiver -->
-    <path d="M362 168 H 532 V 236 H 362 Z" fill="url(#gM)"/>
-    <rect x="362" y="168" width="170" height="5" fill="#8a939c" opacity=".35"/>
-    <rect id="eject" x="420" y="190" width="60" height="18" rx="2" fill="#070808"/>
-    <rect x="424" y="193" width="52" height="4" fill="#c9962e" opacity=".55"/>
-    <circle cx="505" cy="218" r="8" fill="url(#gMh)" stroke="#0b0c0d" stroke-width="2"/>
-    <!-- charging handle -->
-    <rect x="525" y="162" width="30" height="12" rx="3" fill="url(#gM)"/>
-    <!-- red-dot optic -->
-    <rect x="430" y="146" width="74" height="14" rx="3" fill="#1b1e22"/>
-    <rect x="422" y="112" width="92" height="40" rx="16" fill="url(#gM)"/>
-    <rect x="436" y="104" width="22" height="10" rx="3" fill="#2a2f34"/>
-    <circle cx="488" cy="132" r="8" fill="url(#gMh)"/>
-    <ellipse cx="423" cy="132" rx="5" ry="17" fill="#ff6a3a" opacity=".55"/>
-    <!-- lower receiver -->
-    <path d="M366 236 H 528 L 520 266 H 372 Z" fill="url(#gM)"/>
-    <!-- magazine -->
-    <path d="M384 258 H 444 L 462 360 Q 464 372 452 374 L 404 382 Q 394 383 392 372 Z" fill="url(#gP)"/>
-    <g stroke="#000" stroke-opacity=".35" stroke-width="3">
-      <path d="M392 290 L 450 286"/><path d="M394 315 L 454 310"/><path d="M397 340 L 458 334"/></g>
-    <!-- trigger guard + trigger -->
-    <path d="M452 264 Q 456 300 486 300 L 512 300 L 512 292 L 488 292 Q 462 292 462 264 Z" fill="#191b1d"/>
-    <path d="M478 264 Q 476 280 484 290" stroke="#0c0d0e" stroke-width="5" fill="none" stroke-linecap="round"/>
-    <!-- buffer tube + stock -->
-    <rect x="528" y="182" width="96" height="26" fill="url(#gM)"/>
-    <path d="M600 168 L 730 176 Q 744 178 744 192 L 742 266 Q 742 276 730 276 L 648 270 Q 630 268 622 252 L 598 212 Z" fill="url(#gP)"/>
-    <rect x="732" y="178" width="16" height="96" rx="5" fill="#0d0e0d"/>
-    <!-- pistol grip -->
-    <path d="M500 260 H 546 L 590 362 Q 594 376 580 380 L 548 388 Q 534 390 530 376 Z" fill="url(#gP)"/>
-    <path d="M506 266 H 540 L 580 360 L 548 370 Z" fill="url(#pGrip)"/>
+<svg viewBox="0 0 600 400" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">${DEFS}
+  ${FLASH_FWD(300, 14)}
+  <!-- left arm, coming from the bottom-left corner -->
+  <path d="M226 200 C 250 196, 290 220, 286 244 C 250 300, 200 370, 170 420 L 10 420 C 80 340, 160 260, 226 200 Z" fill="url(#gSleeve)"/>
+  <!-- barrel + muzzle device -->
+  <path d="M293 26 H 307 L 311 112 H 289 Z" fill="url(#gMh)"/>
+  <rect x="290" y="10" width="20" height="20" rx="3" fill="url(#gM)"/>
+  <rect x="294" y="13" width="3" height="12" fill="#050606"/><rect x="303" y="13" width="3" height="12" fill="#050606"/>
+  <!-- folding front sight -->
+  <path d="M295 84 h10 l2 20 h-14 z" fill="#1c1f22"/>
+  <!-- handguard (perspective) -->
+  <path d="M268 104 H 332 L 368 236 H 232 Z" fill="url(#gP)"/>
+  <path d="M268 104 L 232 236 H 252 L 280 104 Z" fill="#000" opacity=".28"/>
+  <path d="M332 104 L 368 236 H 348 L 320 104 Z" fill="#fff" opacity=".05"/>
+  <g fill="#0b0c0b">${[0,1,2,3].map(i=>`<path d="M${262-i*7} ${126+i*26} l-6 16 h7 l6 -16 z"/><path d="M${338+i*7} ${126+i*26} l6 16 h-7 l-6 -16 z"/>`).join('')}</g>
+  <!-- top rail -->
+  <path d="M290 104 H 310 L 320 236 H 280 Z" fill="url(#pRail)"/>
+  <!-- upper receiver -->
+  <path d="M232 234 H 368 L 402 346 H 198 Z" fill="url(#gMh)"/>
+  <path d="M232 234 H 368 L 372 248 H 228 Z" fill="#8a939c" opacity=".25"/>
+  <path id="eject" d="M366 268 L 384 268 L 392 300 L 372 300 Z" fill="#070808"/>
+  <path d="M368 272 L 382 272 L 384 280 L 370 280 Z" fill="#c9962e" opacity=".6"/>
+  <!-- red-dot optic seen from behind (not aligned at hip) -->
+  <path d="M276 282 H 324 L 330 300 H 270 Z" fill="#1b1e22"/>
+  <path d="M252 246 a48 46 0 1 0 96 0 a48 46 0 1 0 -96 0 Z M264 246 a36 34 0 1 1 72 0 a36 34 0 1 1 -72 0 Z" fill="url(#gM)" fill-rule="evenodd"/>
+  <ellipse cx="300" cy="246" rx="36" ry="34" fill="url(#gGlass)"/>
+  <ellipse cx="300" cy="246" rx="36" ry="34" fill="none" stroke="#050607" stroke-width="4"/>
+  <circle cx="306" cy="236" r="2.2" fill="#ff3030" opacity=".7"/>
+  <rect x="346" y="232" width="18" height="16" rx="3" fill="url(#gMh)"/>
+  <!-- charging handle + stock -->
+  <path d="M206 340 H 394 L 402 362 H 198 Z" fill="url(#gM)"/>
+  <path d="M232 360 H 368 L 384 410 H 216 Z" fill="url(#gP)"/>
+  <!-- left hand gripping the handguard -->
+  <g transform="translate(-34 22) scale(1 .9)">
+  <path d="M226 176 C 236 150, 270 146, 290 160 C 300 170, 298 196, 290 214 C 280 238, 250 246, 232 238 C 214 228, 214 196, 226 176 Z" fill="url(#gGlove)"/>
+  <path d="M238 168 q 22 -8 46 4 M234 186 q 26 -6 52 6 M234 204 q 24 -4 48 6" stroke="#5a5951" stroke-width="3" fill="none" opacity=".55"/>
   </g>
-  <!-- right hand on grip -->
-  <path d="M520 262 C 560 250, 600 280, 612 330 C 620 370, 600 410, 560 420 L 520 400 C 540 380, 540 360, 520 340 C 500 320, 490 300, 492 286 Q 494 268 520 262 Z" fill="url(#gGlove)"/>
-  <path d="M492 290 q -14 4 -10 18 q 18 4 30 -2 z" fill="#3b3a35"/>
-  <path d="M560 420 C 600 520, 640 600, 700 700 L 860 660 C 780 560, 700 440, 612 330 Z" fill="url(#gSleeve)"/>
-  <!-- left hand -->
-  <path d="M190 236 C 196 214, 230 208, 262 214 C 300 220, 312 236, 304 262 C 296 290, 250 296, 214 286 C 192 278, 184 258, 190 236 Z" fill="url(#gGlove)"/>
-  <path d="M206 222 q 20 -10 44 -6 M214 232 q 22 -8 46 -4" stroke="#57564e" stroke-width="3" fill="none" opacity=".6"/>
-  ${flash(-4, 200, 1.1)}
-</g>
+  <!-- right hand on the pistol grip + arm to the bottom-right corner -->
+  <path d="M396 330 C 430 316, 470 330, 478 366 L 470 420 H 380 C 372 390, 374 344, 396 330 Z" fill="url(#gGlove)"/>
+  <path d="M440 344 C 500 330, 560 320, 610 300 L 620 420 H 450 C 440 400, 432 370, 440 344 Z" fill="url(#gSleeve)"/>
 </svg>`;
 
-// ---------------- Pistol (hip) ----------------
+// ---------------- Pistol (hip) — two-hand grip, held forward ----------------
 export const PISTOL_HIP = `
-<svg viewBox="0 0 800 560" xmlns="http://www.w3.org/2000/svg">${DEFS}
-<g transform="translate(215 95) rotate(11) scale(1.15)">
-  <path d="M200 330 C 230 430, 260 520, 300 640 L 520 640 C 440 520, 360 420, 330 320 Z" fill="url(#gSleeve)"/>
-  <g filter="url(#fTex)">
-    <!-- frame -->
-    <path d="M14 206 H 250 L 256 236 H 30 Q 14 236 14 222 Z" fill="url(#gP)"/>
-    <rect x="40" y="228" width="80" height="8" fill="#0d0e0d"/>
-    <!-- trigger guard -->
-    <path d="M140 234 Q 140 282 178 282 L 226 282 L 232 234 L 220 234 L 216 270 L 180 270 Q 154 270 154 234 Z" fill="#1a1b19"/>
-    <path d="M190 236 Q 186 252 194 264" stroke="#0b0c0b" stroke-width="6" fill="none" stroke-linecap="round"/>
-    <!-- grip -->
-    <path d="M214 230 L 296 222 Q 306 222 308 232 L 340 356 Q 344 372 328 374 L 268 380 Q 254 381 252 366 Z" fill="url(#gP)"/>
-    <path d="M224 240 L 290 234 L 318 350 L 264 356 Z" fill="url(#pGrip)"/>
-    <rect x="254" y="368" width="84" height="14" rx="4" fill="#0e0f0e" transform="rotate(-6 296 375)"/>
-    <!-- slide -->
-    <path d="M6 162 Q 0 162 0 172 V 202 Q 0 210 8 210 H 304 Q 312 210 312 202 V 168 Q 312 160 304 160 Z" fill="url(#gM)"/>
-    <rect x="0" y="160" width="312" height="5" fill="#9aa3ac" opacity=".35"/>
-    <g fill="#0a0b0c">${[0,1,2,3,4,5,6].map(i=>`<rect x="${238+i*9}" y="168" width="4" height="36" rx="1"/>`).join('')}</g>
-    <rect id="eject" x="120" y="163" width="66" height="16" rx="2" fill="#060707"/>
-    <circle cx="4" cy="186" r="7" fill="#050505"/>
-    <rect x="10" y="150" width="14" height="12" rx="2" fill="url(#gM)"/>
-    <rect x="276" y="148" width="26" height="14" rx="2" fill="url(#gM)"/>
+<svg viewBox="0 0 600 400" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">${DEFS}
+  <g transform="translate(300 24) scale(.82) translate(-300 -70)">
+  ${FLASH_FWD(300, 70)}
+  <!-- arms -->
+  <path d="M236 300 L 290 330 L 170 420 L 40 420 Z" fill="url(#gSleeve)"/>
+  <path d="M364 300 L 310 330 L 430 420 L 560 420 Z" fill="url(#gSleeve)"/>
+  <!-- slide (perspective, muzzle far away) -->
+  <path d="M284 74 H 316 L 352 286 H 248 Z" fill="url(#gMh)"/>
+  <path d="M284 74 L 248 286 H 262 L 290 74 Z" fill="#000" opacity=".3"/>
+  <circle cx="300" cy="82" r="6" fill="#050505"/>
+  <rect x="296" y="62" width="8" height="12" rx="1" fill="#1a1d20"/>
+  <path id="eject" d="M318 140 L 332 140 L 338 180 L 322 180 Z" fill="#060707"/>
+  <g fill="#0a0b0c">${[0,1,2,3,4].map(i=>`<rect x="${252-i*1}" y="${236+i*9}" width="${96+i*2}" height="4"/>`).join('')}</g>
+  <!-- rear sight -->
+  <path d="M244 266 H 356 V 290 H 244 Z M 292 266 V 278 H 308 V 266 Z" fill="url(#gM)" fill-rule="evenodd"/>
+  <circle cx="272" cy="278" r="3" fill="#b8ff9a"/><circle cx="328" cy="278" r="3" fill="#b8ff9a"/>
+  <!-- two gloved hands wrapped around the grip -->
+  <path d="M236 300 C 236 280, 270 284, 300 288 C 330 284, 364 280, 364 300 L 372 420 H 228 Z" fill="url(#gGlove)"/>
+  <path d="M252 324 q 48 -16 96 0 M248 348 q 52 -14 104 0 M246 372 q 54 -12 108 0" stroke="#5a5951" stroke-width="3" fill="none" opacity=".5"/>
+  <path d="M300 292 V 420" stroke="#14130f" stroke-width="3" opacity=".5"/>
   </g>
-  <!-- two-hand grip -->
-  <path d="M232 230 C 276 214, 330 232, 352 288 C 372 340, 350 392, 300 404 L 250 380 C 262 350, 250 320, 236 300 C 222 282, 214 248, 232 230 Z" fill="url(#gGlove)"/>
-  <path d="M180 286 C 200 262, 248 262, 272 284 C 296 306, 296 346, 266 362 C 236 378, 196 366, 182 340 C 172 322, 170 300, 180 286 Z" fill="url(#gGlove)"/>
-  <path d="M188 298 q 34 -8 70 4 M186 318 q 36 -6 74 6 M190 338 q 32 -4 66 8" stroke="#57564e" stroke-width="3" fill="none" opacity=".55"/>
-  <path d="M300 404 C 340 480, 380 560, 420 660 L 640 640 C 560 540, 470 430, 352 288 Z" fill="url(#gSleeve)"/>
-  ${flash(-6, 186, 0.85)}
-</g>
 </svg>`;
 
 // ---------------- ADS views (aim point = 200,60 in a 400x400 box) ----------------
 export const RIFLE_ADS = `
 <svg viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg">${DEFS}
   <g class="mflash" style="opacity:0"><circle cx="200" cy="40" r="90" fill="url(#gFlash)"/></g>
-  <g filter="url(#fTex)">
+  <g>
     <!-- receiver/rail seen from behind, receding to the muzzle -->
     <path d="M110 400 L 170 150 H 230 L 290 400 Z" fill="url(#gMh)"/>
     <path d="M160 400 L 186 150 H 214 L 240 400 Z" fill="url(#pRail)" opacity=".9"/>
@@ -167,7 +141,7 @@ export const RIFLE_ADS = `
 export const PISTOL_ADS = `
 <svg viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg">${DEFS}
   <g class="mflash" style="opacity:0"><circle cx="200" cy="40" r="80" fill="url(#gFlash)"/></g>
-  <g filter="url(#fTex)">
+  <g>
     <!-- slide from behind -->
     <path d="M150 400 L 166 92 H 234 L 250 400 Z" fill="url(#gMh)"/>
     <g fill="#0a0b0c">${[0,1,2,3,4].map(i=>`<rect x="${156-i*1}" y="${290+i*20}" width="${88+i*2}" height="5"/>`).join('')}</g>

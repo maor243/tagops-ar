@@ -35,28 +35,37 @@ export class Detector {
     let ts = performance.now(); if (ts <= this.lastTs) ts = this.lastTs + 1;
     this.busy = true;
     try {
-      const res = this.landmarker.detectForVideo(this.video, ts);
-      this.lastTs = ts; this.lastRun = ts;
       const vw = this.video.videoWidth, vh = this.video.videoHeight;
+      // Feed a small copy of the frame: the pose model works at 256px anyway, and this is much cheaper.
+      const w = 384, h = Math.round(w * vh / vw);
+      if (!this.small) { this.small = document.createElement('canvas'); this.sctx = this.small.getContext('2d', { alpha: false }); }
+      if (this.small.width !== w || this.small.height !== h) { this.small.width = w; this.small.height = h; }
+      this.sctx.drawImage(this.video, 0, 0, w, h);
+      const res = this.landmarker.detectForVideo(this.small, ts);
+      this.lastTs = ts; this.lastRun = ts;
       this.people = (res.landmarks || []).map(lm => buildPerson(lm, vw / vh)).filter(Boolean);
     } catch (e) { console.warn('detect error', e); }
     finally { this.busy = false; }
     return this.people;
   }
 
-  /** Light loop tick — call every frame; it throttles itself. */
+  /** Light loop tick — call every frame. Detection runs right AFTER the frame is drawn, so the screen stays smooth. */
   tick(now) {
-    if (now - this.lastRun >= this.interval) {
-      const t0 = performance.now(); this.detect();
-      const cost = performance.now() - t0;
-      // adapt: slow phones get a slower loop so the game stays smooth
-      this.interval = Math.min(250, Math.max(70, cost * 3));
+    if (!this._queued && now - this.lastRun >= this.interval) {
+      this._queued = true;
+      setTimeout(() => {
+        this._queued = false;
+        const t0 = performance.now(); this.detect();
+        const cost = performance.now() - t0;
+        // adapt: slow phones get a slower loop so the game stays smooth
+        this.interval = Math.min(250, Math.max(90, cost * 3));
+      }, 0);
     }
     return this.people;
   }
 
   /** Fresh result for a shot (re-use if very recent) */
-  forShot() { return performance.now() - this.lastRun < 60 ? this.people : this.detect(); }
+  forShot() { return performance.now() - this.lastRun < 80 ? this.people : this.detect(); }
 
   /**
    * Hit test a normalized video point against detected people.

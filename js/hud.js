@@ -92,9 +92,13 @@ export class Hud {
     t.style.left = pos.x + 'px';
     // keep it clear of the top HUD (timer / player list)
     t.style.top = Math.max(innerHeight * 0.17 + 40, pos.y - 8) + 'px';
-    t.querySelector('.tt-name').textContent = name;
-    t.querySelector('.sh i').style.width = (shield / RULES.maxShield * 100) + '%';
-    t.querySelector('.hp i').style.width = (hp / RULES.maxHp * 100) + '%';
+    const key = name + '|' + hp + '|' + shield;
+    if (key !== this._tagKey) {   // only touch the DOM when something changed
+      this._tagKey = key;
+      t.querySelector('.tt-name').textContent = name;
+      t.querySelector('.sh i').style.width = (shield / RULES.maxShield * 100) + '%';
+      t.querySelector('.hp i').style.width = (hp / RULES.maxHp * 100) + '%';
+    }
   }
 }
 

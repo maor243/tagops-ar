@@ -4,23 +4,38 @@ export class Camera {
 
   async start(desktopTest) {
     this.stop();
-    this.mirror = !!desktopTest;
-    const tries = desktopTest
-      ? [{ video: { width: { ideal: 1280 }, height: { ideal: 720 } } }]
-      : [
-          { video: { facingMode: { exact: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } } },
-          { video: { facingMode: 'environment' } },
-          { video: true },
-        ];
+    // On a phone/tablet we ALWAYS use the rear camera, whatever the desktop-test setting says.
+    const useRear = !desktopTest || isMobile();
+    const size = { width: { ideal: 1280 }, height: { ideal: 720 } };
+    const tries = useRear
+      ? [
+          { video: { facingMode: { exact: 'environment' }, ...size } },
+          { video: { facingMode: 'environment', ...size } },
+          { video: size },
+        ]
+      : [{ video: size }];
     let err;
     for (const c of tries) {
       try { this.stream = await navigator.mediaDevices.getUserMedia({ audio: false, ...c }); break; }
       catch (e) { err = e; }
     }
     if (!this.stream) throw err || new Error('No camera');
-    // If we ended up on a front camera, mirror it so it feels natural.
-    const s = this.stream.getVideoTracks()[0]?.getSettings?.() || {};
-    if (s.facingMode === 'user') this.mirror = true;
+
+    // Some phones still hand us the selfie camera: look for a rear camera by name and switch to it.
+    if (useRear && isFront(this.stream)) {
+      try {
+        const cams = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+        const rear = cams.filter(d => REAR_RE.test(d.label));
+        const pick = rear.find(d => !/ultra|tele|wide|macro|depth/i.test(d.label)) || rear[0];
+        if (pick) {
+          const s2 = await navigator.mediaDevices.getUserMedia({ audio: false, video: { deviceId: { exact: pick.deviceId }, ...size } });
+          this.stop(); this.stream = s2;
+        }
+      } catch (e) { console.warn('rear camera switch failed', e); }
+    }
+    this.front = isFront(this.stream);
+    // Only a selfie camera is mirrored (like a mirror); the rear camera shows the world as it is.
+    this.mirror = this.front;
     this.video.srcObject = this.stream;
     this.video.setAttribute('playsinline', ''); this.video.muted = true;
     await this.video.play().catch(() => {});
@@ -77,3 +92,15 @@ export async function goLandscapeFullscreen() {
   } catch {} // iPhone Safari: not supported, we show a "rotate your phone" hint instead
 }
 export function exitFullscreen() { try { if (document.fullscreenElement) document.exitFullscreen(); } catch {} }
+
+const REAR_RE = /back|rear|environment|אחורי/i;
+const FRONT_RE = /front|user|facetime|selfie|קדמי/i;
+export function isMobile() {
+  return (navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches) || /Android|iPhone|iPad/i.test(navigator.userAgent);
+}
+function isFront(stream) {
+  const t = stream.getVideoTracks()[0]; if (!t) return false;
+  const s = t.getSettings?.() || {};
+  if (s.facingMode) return s.facingMode === 'user';
+  return FRONT_RE.test(t.label) && !REAR_RE.test(t.label);
+}
