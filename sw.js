@@ -1,5 +1,5 @@
 // Offline-friendly cache: app files are refreshed in the background (stale-while-revalidate).
-const CACHE = 'tagops-v1.1.0';
+const CACHE = 'tagops-v1.2.0';
 const SHELL = ['./', 'index.html', 'style.css', 'manifest.webmanifest', 'icons/icon-192.png',
   'js/main.js', 'js/game.js', 'js/config.js', 'js/events.js', 'js/storage.js', 'js/health.js', 'js/weapons.js',
   'js/weaponView.js', 'js/weaponArt.js', 'js/audio.js', 'js/camera.js', 'js/detection.js', 'js/net.js', 'js/hud.js', 'js/pickups.js'];
@@ -13,8 +13,17 @@ self.addEventListener('fetch', e => {
   const cdn = /cdn\.jsdelivr\.net|unpkg\.com|storage\.googleapis\.com|fonts\.(googleapis|gstatic)\.com/.test(u.host);
   if (u.origin !== location.origin && !cdn) return;
   e.respondWith(caches.open(CACHE).then(async c => {
-    const hit = await c.match(e.request, { ignoreSearch: u.origin === location.origin });
-    const net = fetch(e.request).then(r => { if (r.ok) c.put(e.request, r.clone()); return r; }).catch(() => hit);
-    return cdn ? (hit || net) : (hit ? (e.waitUntil(net), hit) : net);
+    if (cdn) { // versioned libraries: cache first
+      const hit = await c.match(e.request);
+      return hit || fetch(e.request).then(r => { if (r.ok) c.put(e.request, r.clone()); return r; });
+    }
+    // app files: always ask the server for the newest version, use the cache only when offline
+    try {
+      const r = await fetch(e.request, { cache: 'no-cache' });
+      if (r.ok) c.put(e.request, r.clone());
+      return r;
+    } catch {
+      return (await c.match(e.request, { ignoreSearch: true })) || Response.error();
+    }
   }));
 });
