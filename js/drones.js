@@ -9,6 +9,10 @@ const $ = (id) => document.getElementById(id);
 const FOV = 66;                 // approximate horizontal field of view of a phone camera (degrees)
 const rnd = (a, b) => a + Math.random() * (b - a);
 const TAU = Math.PI * 2;
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));   // angle to -PI..PI
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const SIDE = 0.42;   // drones stay within ~24° left/right of where you point the phone
+const LEASH = 0.5;   // further than this (~29°) from your view and they fly back in front of you
 
 export class DroneMode {
   constructor(game, view, fx) {
@@ -32,6 +36,11 @@ export class DroneMode {
         G.hud.center('קדימה!', 900); sfx.beep(true);
         G.state = 'live'; G._setFire?.(); this.startedAt = performance.now();
         this._nextWave();
+        // phone without working motion sensors: tell the player how to fix it
+        const touch = matchMedia('(pointer:coarse)').matches;
+        if (touch && !this.view.hasGyro) G.hud.center(this.view.constructor.permission === 'denied'
+          ? 'אין גישה לחיישני תנועה. באייפון: הגדרות ← ספארי ← מתקדם ← נתוני אתרים, מחקו את האתר ונסו שוב'
+          : 'חיישני התנועה לא עונים: הרחפנים יופיעו תמיד מולך', 6000);
       }
     };
     step();
@@ -52,13 +61,13 @@ export class DroneMode {
   _spawn(now) {
     const v = this.view, boss = this.bossPending;
     this.bossPending = false;
-    // first drones of a wave appear roughly in front of you, later ones from the sides and behind
-    const spread = this.drones.length === 0 ? 0.6 : rnd(0.8, 2.6);
-    const az = v.yaw + spread * (Math.random() < 0.5 ? -1 : 1);
+    // drones always arrive in front of the screen, from where you are pointing the phone
+    const az = v.yaw + rnd(-SIDE, SIDE) * 0.8;
+    const el = clamp(v.pitch + rnd(-0.04, 0.16), -0.5, 0.6);
     const lvl = this.wave;
     this.drones.push({
-      az, el: rnd(0.0, 0.2), dist: rnd(9, 13), target: rnd(3.2, 5.5),
-      orbit: rnd(0.18, 0.35) * (Math.random() < .5 ? -1 : 1) * (1 + lvl * 0.05),
+      az, el, baseEl: el, dist: rnd(10, 13), target: rnd(3.2, 5.5),
+      orbit: rnd(0.12, 0.22) * (Math.random() < .5 ? -1 : 1) * (1 + lvl * 0.04),
       bob: rnd(0, TAU), size: boss ? 1.5 : 0.62,
       hp: boss ? 500 + lvl * 40 : 50 + lvl * 4, max: boss ? 500 + lvl * 40 : 50 + lvl * 4,
       boss, state: 'fly', nextShot: now + rnd(2200, 3800) / (1 + lvl * 0.08), chargeStart: 0,
@@ -81,8 +90,19 @@ export class DroneMode {
     for (const d of this.drones) {
       d.spin += s * 40;
       d.dist += (d.target - d.dist) * Math.min(1, s * 0.6);
-      d.az += d.orbit * s / Math.max(1, d.dist / 4);
-      d.el = Math.max(-0.08, Math.min(0.28, d.el + Math.sin(now / 900 + d.bob) * s * 0.05));
+      // strafe left/right a little in front of you, never wandering off behind you
+      const v = this.view;
+      d.az += d.orbit * s;
+      const off = wrap(d.az - v.yaw);
+      if ((off > SIDE && d.orbit > 0) || (off < -SIDE && d.orbit < 0)) d.orbit = -d.orbit;
+      d.el = d.baseEl + Math.sin(now / 900 + d.bob) * 0.04;
+      // leash: if you turned away, the drone follows and flies back in front of the screen
+      const offEl = d.el - v.pitch;
+      if (Math.abs(off) > LEASH || Math.abs(offEl) > LEASH * 0.8) {
+        const k = Math.min(1, s * 1.6);
+        d.az = v.yaw + wrap(d.az - v.yaw) * (1 - k);
+        d.baseEl += (clamp(v.pitch + 0.06, -0.5, 0.6) - d.baseEl) * k;
+      }
       if (d.state === 'fly' && now >= d.nextShot) { d.state = 'charge'; d.chargeStart = now; sfx.charge?.(); }
       if (d.state === 'charge' && now - d.chargeStart >= (d.boss ? 1100 : 850)) {
         d.state = 'fly';

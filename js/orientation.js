@@ -24,10 +24,13 @@ export class ViewTracker {
     this._initDesktop();
   }
 
-  static async requestPermission() {
-    // iPhone needs an explicit permission, asked from a tap
-    try { if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) await DeviceOrientationEvent.requestPermission(); } catch {}
-    try { if (typeof DeviceMotionEvent !== 'undefined' && DeviceMotionEvent.requestPermission) await DeviceMotionEvent.requestPermission(); } catch {}
+  /** iPhone needs an explicit "Motion & Orientation" permission, asked from a tap.
+   *  Both requests are fired synchronously in the same tap (an await in between loses the tap on iOS). */
+  static requestPermission() {
+    const ps = [];
+    try { if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) ps.push(DeviceOrientationEvent.requestPermission()); } catch {}
+    try { if (typeof DeviceMotionEvent !== 'undefined' && DeviceMotionEvent.requestPermission) ps.push(DeviceMotionEvent.requestPermission()); } catch {}
+    return Promise.all(ps.map(p => p.catch(() => 'denied'))).then(r => (ViewTracker.permission = r.includes('denied') ? 'denied' : 'granted'));
   }
 
   _fromEuler(alpha, beta, gamma) {

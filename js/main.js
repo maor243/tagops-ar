@@ -70,6 +70,7 @@ function begin(action, code) {
 
 $('btn-perm').onclick = async () => {
   unlockAudio();
+  if (!ViewTracker.permission) ViewTracker.requestPermission();
   $('perm-msg').textContent = 'מפעיל מצלמה…';
   if (!navigator.mediaDevices?.getUserMedia) {
     $('perm-msg').textContent = 'הדפדפן הזה לא יכול להשתמש במצלמה. פתחו את הקישור בספארי (אייפון) או בכרום (אנדרואיד).';
