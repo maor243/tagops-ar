@@ -102,5 +102,14 @@ export const sfx = {
     [523, 659, 784, 1047].forEach((f, i) => tone(t + i * 0.11, 0.45, { type: 'triangle', f0: f, gain: 0.3, toVerb: true })); },
   defeat() { if (!ok()) return; const t = ctx.currentTime;
     [392, 330, 262, 196].forEach((f, i) => tone(t + i * 0.16, 0.5, { type: 'sawtooth', f0: f, gain: 0.12, toVerb: true })); },
+  // ---- drone practice ----
+  charge() { if (!ok()) return; tone(ctx.currentTime, 0.8, { type: 'sawtooth', f0: 220, f1: 1400, gain: 0.07 }); },
+  zap() { if (!ok()) return; const t = ctx.currentTime;
+    tone(t, 0.25, { type: 'square', f0: 1800, f1: 300, gain: 0.12, toVerb: true }); noise(t, 0.1, { type: 'highpass', freq: 3000, gain: 0.2, decay: 0.09 }); },
+  whoosh() { if (!ok()) return; noise(ctx.currentTime, 0.35, { type: 'bandpass', freq: 1800, freqEnd: 300, q: 1.5, gain: 0.45, attack: 0.05, decay: 0.33 }); },
+  boom() { if (!ok()) return; const t = ctx.currentTime;
+    noise(t, 0.7, { freq: 1600, freqEnd: 120, gain: 1.0, decay: 0.65, toVerb: true }); tone(t, 0.5, { f0: 90, f1: 30, gain: 0.9 }); },
+  bossAlarm() { if (!ok()) return; const t = ctx.currentTime;
+    for (let i = 0; i < 3; i++) tone(t + i * 0.32, 0.25, { type: 'square', f0: 520, f1: 380, gain: 0.12 }); },
   join() { if (!ok()) return; const t = ctx.currentTime; tone(t, 0.12, { f0: 880, gain: 0.2 }); tone(t + 0.1, 0.18, { f0: 1320, gain: 0.2 }); },
 };

@@ -5,9 +5,11 @@ import { Camera, keepAwake, goLandscapeFullscreen, exitFullscreen, isMobile } fr
 import { PeerNet, PracticeNet } from './net.js';
 import { Game } from './game.js';
 import { esc } from './hud.js';
+import { ViewTracker } from './orientation.js';
 
 const $ = (id) => document.getElementById(id);
 const camera = new Camera($('cam'));
+let viewTracker = null;
 let net = null, game = null, pendingAction = null, opName = null, playerName = '';
 
 // ---------- screens ----------
@@ -58,7 +60,8 @@ function begin(action, code) {
   if (!myName()) return;
   unlockAudio();
   // iOS motion permission (for weapon sway) must be asked from a tap
-  try { if (typeof DeviceMotionEvent !== 'undefined' && DeviceMotionEvent.requestPermission) DeviceMotionEvent.requestPermission().catch(() => {}); } catch {}
+  // iPhone: motion + orientation permission must be asked from this tap (used for sway and the drone mode)
+  ViewTracker.requestPermission();
   pendingAction = { action, code };
   if (camera.stream) return afterCamera();
   $('perm-msg').textContent = '';
@@ -145,11 +148,12 @@ function startGame() {
 }
 
 function startPractice() {
-  net?.close(); net = new PracticeNet(); opName = 'מטרה';
+  net?.close(); net = new PracticeNet(); opName = 'רחפנים';
   show('screen-game');
   goLandscapeFullscreen(); keepAwake(true);
   camera.video.play().catch(() => {});
-  game = new Game({ camera, net, myName: playerName, opName, onExit: exitGame });
+  viewTracker ||= new ViewTracker();
+  game = new Game({ camera, net, myName: playerName, opName, onExit: exitGame, viewTracker });
   net.start();
   setTimeout(() => game && game.startMatch(), 300);
 }

@@ -7,25 +7,32 @@ import { Hud, drawTargets, esc } from './hud.js';
 import { Detector } from './detection.js';
 import { PickupManager } from './pickups.js';
 import { sfx } from './audio.js';
+import { Fx } from './fx.js';
+import { DroneMode } from './drones.js';
 
 const $ = (id) => document.getElementById(id);
 const newStats = () => ({ shots: 0, hits: 0, heads: 0, dmg: 0, kills: 0 });
 
 export class Game {
-  constructor({ camera, net, myName, opName, onExit }) {
+  constructor({ camera, net, myName, opName, onExit, viewTracker }) {
     this.cam = camera; this.net = net; this.role = net.role; this.onExit = onExit;
     this.me = { name: myName, health: new Health(), stats: newStats() };
     this.op = { name: opName || 'יריב', hp: RULES.maxHp, shield: RULES.maxShield, online: true, stats: null };
     this.scores = { host: 0, guest: 0 };
     this.round = 0; this.state = 'idle'; this.roundEndsAt = 0;
+    $('hud-score').innerHTML = '<span id="sc-me">0</span><em>:</em><span id="sc-op">0</span>';
     this.arsenal = new Arsenal(); this.view = new WeaponView(); this.hud = new Hud();
+    this.fx = new Fx();
+    // solo practice = drone waves that live in the room (tracked with the gyroscope)
+    this.drones = viewTracker ? new DroneMode(this, viewTracker, this.fx) : null;
+    document.body.classList.toggle('drone-mode', !!this.drones);
     this.detector = new Detector(camera.video);
     this.pickups = new PickupManager(this);   // V2 hook
     this.people = []; this.lastFrame = performance.now(); this.running = true;
     this._wire();
     this.view.setWeapon('rifle');
     this.hud.health(this.me.health); this.hud.ammo(this.arsenal); this._players();
-    this._initDetector();
+    if (!this.drones) this._initDetector();   // drone practice needs no person detection
     requestAnimationFrame(this._loop);
   }
 
@@ -46,6 +53,7 @@ export class Game {
     H.on('damaged', (r) => {
       this.hud.damageFlash(); sfx.hurt(); navigator.vibrate?.(r.died ? [80, 40, 200] : 60);
       if (r.shieldBroke) { this.hud.shieldCrack(); sfx.shieldBreak(); navigator.vibrate?.([30, 30, 30]); }
+      if (r.died && this.drones) this.drones.onPlayerDeath();
     });
     A.on('change', () => this.hud.ammo(A));
     A.on('fire', (w) => { this.view.fire(w.def); sfx.shot(w.def.id); this._shoot(w); });
@@ -133,16 +141,29 @@ export class Game {
     const spread = this.arsenal.spread();
     const a = Math.random() * Math.PI * 2, r = spread * Math.sqrt(Math.random());
     const sx = innerWidth / 2 + Math.cos(a) * r, sy = innerHeight / 2 + Math.sin(a) * r;
-    const people = this.detector.forShot();
-    const L = this.cam.layout();
-    const hit = Detector.hitTest(people, this.cam.toVideo(sx, sy), L.vw / L.vh);
-    if (!hit) return;
-    const head = hit.zone === 'head';
+    // tracer from the muzzle to where the bullet lands
+    const m = this._muzzle();
+    this.fx.tracer(m.x, m.y, sx, sy);
+    let zone = null;
+    if (this.drones) zone = this.drones.shoot(sx, sy, w);
+    else {
+      this.detector.forShot();
+      const L = this.cam.layout();
+      zone = this.detector.hitTestAll(this.cam.toVideo(sx, sy), L.vw / L.vh)?.zone || null;
+    }
+    this.fx.impact(sx, sy, zone === 'head' ? 'head' : zone ? 'hit' : 'miss');
+    if (!zone) return;
+    const head = zone === 'head';
     const dmg = head ? w.def.dmgHead : w.def.dmgBody;
     this.me.stats.hits++; if (head) this.me.stats.heads++;
     this.me.stats.dmg += Math.min(dmg, this.op.hp + this.op.shield);
     this.hud.hitMarker(head); sfx.hit(head); navigator.vibrate?.(head ? 35 : 18);
-    this.net.send({ t: 'hit', dmg, head, w: w.def.id, by: this.me.name });
+    if (!this.drones) this.net.send({ t: 'hit', dmg, head, w: w.def.id, by: this.me.name });
+  }
+  _muzzle() {
+    if (this.arsenal.ads) return { x: innerWidth / 2, y: innerHeight / 2 + 26 };
+    const b = document.getElementById('weapon-rig').getBoundingClientRect();
+    return { x: b.left + b.width / 2, y: b.top + b.height * (this.arsenal.current.def.id === 'rifle' ? 0.04 : 0.07) };
   }
 
   // ---------------- messages ----------------
@@ -178,6 +199,7 @@ export class Game {
 
   // ---------------- host referee ----------------
   startMatch() {
+    if (this.drones) { this.drones.start(); return; }
     if (!this.isHost) { this.net.send({ t: 'rematch' }); $('fin-msg').textContent = 'ממתינים למארח…'; return; }
     this.scores = { host: 0, guest: 0 }; this.round = 0;
     this.net.send({ t: 'matchStart' }); this._onMatchStart();
@@ -291,6 +313,12 @@ export class Game {
   // ---------------- frame loop ----------------
   _loop = (now) => {
     if (!this.running) return;
+    // never let one bad frame stop the game: always schedule the next frame first
+    requestAnimationFrame(this._loop);
+    try { this._frame(now); } catch (e) { console.error('frame error', e); }
+  };
+
+  _frame(now) {
     const dt = Math.min(100, now - this.lastFrame); this.lastFrame = now;
 
     if (this.state !== 'live' || !this.me.health.alive) this.arsenal.triggerHeld = false;
@@ -303,7 +331,11 @@ export class Game {
     this.people = this.detector.ready ? this.detector.tick(now) : [];
     const L = this.cam.layout(), aspect = L.vw / L.vh;
     const center = this.cam.toVideo(innerWidth / 2, innerHeight / 2);
-    const onTgt = Detector.hitTest(this.people, center, aspect);
+    const onTgt = this.detector.hitTestAll(center, aspect);
+    const phones = (this.detector.objects || []).filter(o => o.label === 'cell phone').map(o => {
+      const a = this.cam.toScreen(o.x0, o.y0), b = this.cam.toScreen(o.x1, o.y1);
+      return { x0: Math.min(a.x, b.x), x1: Math.max(a.x, b.x), y0: a.y, y1: b.y, phone: true };
+    });
     const boxes = this.people.map(p => {
       const a = this.cam.toScreen(p.box.x0, p.box.y0), b = this.cam.toScreen(p.box.x1, p.box.y1);
       const hc = p.head.r ? this.cam.toScreen(p.head.x, p.head.y) : null;
@@ -311,21 +343,23 @@ export class Game {
       return { x0: Math.min(a.x, b.x), x1: Math.max(a.x, b.x), y0: a.y, y1: b.y,
         head: hc ? { x: hc.x, y: hc.y, r: hr } : null, hot: onTgt && onTgt.person === p, p };
     });
-    drawTargets($('fx-canvas'), this.state === 'live' || this.state === 'countdown' ? boxes : []);
+    const canvas = $('fx-canvas');
+    const g = drawTargets(canvas, this.state === 'live' || this.state === 'countdown' ? boxes.concat(phones) : []);
+    if (this.drones) { this.drones.update(dt, now); this.drones.render(g, now); }
+    this.fx.render(g, now, dt);
     // name tag over the most central person
     let best = null, bd = 1e9;
     for (const b of boxes) { const d = Math.abs((b.x0 + b.x1) / 2 - innerWidth / 2); if (d < bd) { bd = d; best = b; } }
     this.hud.targetTag(best && this.state !== 'idle' ? { x: (best.x0 + best.x1) / 2, y: best.y0 } : null, this.op.name, this.op.hp, this.op.shield);
-    this.hud.crosshair(this.arsenal.spread(), onTgt);
+    this.hud.crosshair(this.arsenal.spread(), onTgt || (this.drones && this.drones.aimed(now)));
 
-    if (this.state === 'live') {
+    if (this.state === 'live' && !this.drones) {
       const left = (this.roundEndsAt - now) / 1000;
       this.hud.timer(left, this.round);
       if (left <= 0 && this.isHost) this._hostTimeout();
     }
     this.pickups.onFrame(now, this.cam.video);
-    requestAnimationFrame(this._loop);
-  };
+  }
 
   destroy() {
     this.running = false; this.state = 'idle';
@@ -336,7 +370,8 @@ export class Game {
     for (const [ev, fn] of Object.entries(this._scrH || {})) scr.removeEventListener(ev, fn);
     this.hud.targetTag(null); drawTargets($('fx-canvas'), []);
     ['round-overlay', 'final-overlay', 'menu-overlay'].forEach(id => $(id).classList.add('hidden'));
-    this.hud.hideCenter();
+    this.hud.hideCenter(); clearInterval(this.drones?._t);
+    document.body.classList.remove('drone-mode');
     this.net.close(); this.setAds(false);
   }
 }

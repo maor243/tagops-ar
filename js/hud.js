@@ -111,7 +111,7 @@ export function drawTargets(canvas, boxes) {
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
   for (const b of boxes) {
     const L = Math.min(26, (b.x1 - b.x0) * 0.25);
-    g.strokeStyle = b.hot ? 'rgba(255,70,60,.95)' : 'rgba(255,190,80,.75)';
+    g.strokeStyle = b.phone ? 'rgba(90,200,255,.85)' : b.hot ? 'rgba(255,70,60,.95)' : 'rgba(255,190,80,.75)';
     g.lineWidth = 3; g.beginPath();
     for (const [x, y, dx, dy] of [[b.x0, b.y0, 1, 1], [b.x1, b.y0, -1, 1], [b.x0, b.y1, 1, -1], [b.x1, b.y1, -1, -1]]) {
       g.moveTo(x + dx * L, y); g.lineTo(x, y); g.lineTo(x, y + dy * L);
@@ -120,6 +120,7 @@ export function drawTargets(canvas, boxes) {
     if (b.head) { g.beginPath(); g.arc(b.head.x, b.head.y, b.head.r, 0, Math.PI * 2);
       g.strokeStyle = 'rgba(255,80,80,.35)'; g.lineWidth = 1.5; g.setLineDash([4, 4]); g.stroke(); g.setLineDash([]); }
   }
+  return g;
 }
 
 function crackSvg() {

@@ -78,7 +78,7 @@ export class PracticeNet extends Emitter {
     this.bot = new Health();
   }
   get connected() { return true; }
-  start() { setTimeout(() => { this.emit('open'); this.emit('msg', { t: 'hello', name: 'מטרה', bot: true }); }, 50); }
+  start() { setTimeout(() => { this.emit('open'); this.emit('msg', { t: 'hello', name: 'רחפנים', bot: true }); }, 50); }
   send(m) {
     setTimeout(() => {
       if (m.t === 'hit') {

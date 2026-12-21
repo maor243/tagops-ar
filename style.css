@@ -211,7 +211,7 @@ body.ads.w-rifle #crosshair .dot{opacity:0}
 #btn-fire-r{width:84px;height:84px;right:calc(26px + var(--safe-r));bottom:calc(46vh + var(--safe-b))}
 #btn-aim{width:78px;height:78px;right:calc(124px + var(--safe-r));bottom:calc(34vh + var(--safe-b))}
 #btn-aim.on{background:rgba(255,178,56,.5);border-color:var(--amber)}
-#btn-switch{width:62px;height:62px;right:calc(26px + var(--safe-r));bottom:calc(46vh + 100px + var(--safe-b));font-size:12px}
+#btn-switch{width:62px;height:62px;right:calc(132px + var(--safe-r));bottom:calc(34vh + 92px + var(--safe-b));font-size:12px}
 body.tapfire .ctl.fire{opacity:.55}
 
 #center-msg{position:absolute;left:50%;top:32%;transform:translate(-50%,-50%);font-size:44px;font-weight:800;letter-spacing:.1em;

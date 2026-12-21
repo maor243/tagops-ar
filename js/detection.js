@@ -3,6 +3,8 @@
 const MP_VER = '0.10.14';
 const MP_URL = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VER}`;
 const MODEL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
+// Backup model: finds whole people and phones (the opponent is always holding one).
+const OBJ_MODEL = 'https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/float16/1/efficientdet_lite0.tflite';
 
 const HEAD_IDS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 const BODY_IDS = [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28];
@@ -11,6 +13,7 @@ export class Detector {
   constructor(video) {
     this.video = video; this.landmarker = null; this.people = []; this.lastTs = 0; this.lastRun = 0;
     this.ready = false; this.failed = false; this.busy = false; this.interval = 100;
+    this.objDet = null; this.objects = []; this.lastObj = 0; this._n = 0;
   }
 
   async init() {
@@ -25,6 +28,17 @@ export class Detector {
       try { this.landmarker = await make('GPU'); }
       catch (e) { console.warn('GPU delegate failed, using CPU', e); this.landmarker = await make('CPU'); }
       this.ready = true;
+      // load the phone/person detector in the background; the game works without it
+      {
+        const { ObjectDetector } = await import(`${MP_URL}/vision_bundle.mjs`);
+        const mk = (delegate) => ObjectDetector.createFromOptions(fileset, {
+          baseOptions: { modelAssetPath: OBJ_MODEL, delegate }, runningMode: 'VIDEO',
+          scoreThreshold: 0.3, maxResults: 6, categoryAllowlist: ['person', 'cell phone'],
+        });
+        (async () => {
+          try { this.objDet = await mk('GPU'); } catch { try { this.objDet = await mk('CPU'); } catch (e) { console.warn('object detector unavailable', e); } }
+        })();
+      }
     } catch (e) { console.error('Detector init failed', e); this.failed = true; }
     return this.ready;
   }
@@ -44,6 +58,16 @@ export class Detector {
       const res = this.landmarker.detectForVideo(this.small, ts);
       this.lastTs = ts; this.lastRun = ts;
       this.people = (res.landmarks || []).map(lm => buildPerson(lm, vw / vh)).filter(Boolean);
+      // every 3rd run (or when no body was found) also look for people/phones with the backup model
+      this._n++;
+      if (this.objDet && (this._n % 3 === 0 || !this.people.length) && ts - this.lastObj > 150) {
+        const r2 = this.objDet.detectForVideo(this.small, ts + 0.5);
+        this.lastObj = ts;
+        this.objects = (r2.detections || []).map(d => {
+          const b = d.boundingBox, c = d.categories?.[0];
+          return { label: c?.categoryName, score: c?.score, x0: b.originX / w, y0: b.originY / h, x1: (b.originX + b.width) / w, y1: (b.originY + b.height) / h };
+        });
+      }
     } catch (e) { console.warn('detect error', e); }
     finally { this.busy = false; }
     return this.people;
@@ -62,6 +86,22 @@ export class Detector {
       }, 0);
     }
     return this.people;
+  }
+
+  /**
+   * Full hit test: body/head from the pose model first; if that misses, a person box or a
+   * phone box (enlarged, because the phone is held in front of the body) counts as a body hit.
+   */
+  hitTestAll(p, aspect) {
+    const h = Detector.hitTest(this.people, p, aspect);
+    if (h) return h;
+    if (performance.now() - this.lastObj > 600) return null;   // stale backup data: ignore
+    for (const o of this.objects) {
+      let { x0, y0, x1, y1 } = o;
+      if (o.label === 'cell phone') { const w = x1 - x0, hh = y1 - y0; x0 -= w * 0.8; x1 += w * 0.8; y0 -= hh * 0.5; y1 += hh * 1.2; }
+      if (p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1) return { person: o, zone: 'body', via: o.label };
+    }
+    return null;
   }
 
   /** Fresh result for a shot (re-use if very recent) */
