@@ -1,5 +1,5 @@
 // Offline-friendly cache: app files are refreshed in the background (stale-while-revalidate).
-const CACHE = 'tagops-v1.5.1';
+const CACHE = 'tagops-v1.5.2';
 const SHELL = ['./', 'index.html', 'style.css', 'manifest.webmanifest', 'icons/icon-192.png',
   'js/main.js', 'js/game.js', 'js/config.js', 'js/events.js', 'js/storage.js', 'js/health.js', 'js/weapons.js',
   'js/weaponView.js', 'js/weaponArt.js', 'js/audio.js', 'js/camera.js', 'js/detection.js', 'js/net.js', 'js/hud.js', 'js/pickups.js', 'js/fx.js', 'js/drones.js', 'js/orientation.js'];

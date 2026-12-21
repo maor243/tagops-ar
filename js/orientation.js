@@ -45,8 +45,9 @@ export class ViewTracker {
     ];
     const mul = (v) => [0, 1, 2].map(i => R[i][0] * v[0] + R[i][1] * v[1] + R[i][2] * v[2]);
     const ang = (screen.orientation?.angle ?? window.orientation ?? 0) | 0;
-    // "up" of the screen in device coordinates, for the current screen rotation
-    const upDev = ang === 90 ? [-1, 0, 0] : (ang === -90 || ang === 270) ? [1, 0, 0] : ang === 180 ? [0, -1, 0] : [0, 1, 0];
+    // "up" of the screen in device coordinates, for the current screen rotation.
+    // angle 90 = phone turned counter-clockwise: its right edge (+X) is now the top of the screen.
+    const upDev = ang === 90 ? [1, 0, 0] : (ang === -90 || ang === 270) ? [-1, 0, 0] : ang === 180 ? [0, -1, 0] : [0, 1, 0];
     this._set(mul([0, 0, -1]), mul(upDev));   // the rear camera looks along -Z of the device
   }
 
