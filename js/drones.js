@@ -129,6 +129,10 @@ export class DroneMode {
       this.nextWaveAt = now + 2600;
       G.hud.center(`גל ${this.wave} הושלם!`, 1800); sfx.victory();
       G.me.health.addShield(25);   // reward: some shield back between waves
+      // ammo refill: full magazines + 60 spare rounds for both weapons, so you can keep playing
+      for (const w of Object.values(G.arsenal.weapons)) { w.mag = w.def.mag; w.reserve = Math.max(w.reserve, 60); }
+      G.arsenal.emit('change');
+      setTimeout(() => G.hud.center('תחמושת חודשה: 60 כדורים לכל נשק', 1600), 1900);
     }
     if (this.nextWaveAt && now >= this.nextWaveAt) { this.nextWaveAt = 0; this._nextWave(); }
 

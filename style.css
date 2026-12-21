@@ -245,3 +245,8 @@ body.tapfire .ctl.fire{opacity:.55}
 .btn,.ctl,.ro-title,#center-msg,.card h3,.label,#hud-round,#reload-prompt,.field span{letter-spacing:.01em}
 .ctl{line-height:1.05;text-align:center}
 .ro-title{font-size:58px}
+
+.row-btns{display:flex;gap:6px}
+#btn-fs{font-size:20px;letter-spacing:0}
+body.is-fs #btn-fs{display:none}
+.fs-steps{max-width:460px;text-align:right;line-height:1.7;margin:10px auto 16px;padding-inline-start:22px}

@@ -84,14 +84,29 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && wakeLock) keepAwake(true);
 });
 
+/** true when the browser bars are already gone (real fullscreen, or opened from the home-screen icon) */
+export function isFullscreen() {
+  return !!(document.fullscreenElement || document.webkitFullscreenElement) || navigator.standalone === true ||
+    matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
+}
+/** can this browser hide its bars from a web page? (Android Chrome yes; iPhone no: use "Add to Home Screen") */
+export function canFullscreen() {
+  const el = document.documentElement;
+  return !!(el.requestFullscreen || el.webkitRequestFullscreen);
+}
 export async function goLandscapeFullscreen() {
   try {
     const el = document.documentElement;
-    if (el.requestFullscreen && !document.fullscreenElement) await el.requestFullscreen({ navigationUI: 'hide' });
-    if (screen.orientation?.lock) await screen.orientation.lock('landscape');
-  } catch {} // iPhone Safari: not supported, we show a "rotate your phone" hint instead
+    if (!isFullscreen()) {
+      if (el.requestFullscreen) await el.requestFullscreen({ navigationUI: 'hide' });
+      else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+    }
+  } catch {}
+  try { if (screen.orientation?.lock) await screen.orientation.lock('landscape'); } catch {}
+  document.body.classList.toggle('is-fs', isFullscreen());
 }
 export function exitFullscreen() { try { if (document.fullscreenElement) document.exitFullscreen(); } catch {} }
+for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => document.body.classList.toggle('is-fs', isFullscreen()));
 
 const REAR_RE = /back|rear|environment|אחורי/i;
 const FRONT_RE = /front|user|facetime|selfie|קדמי/i;

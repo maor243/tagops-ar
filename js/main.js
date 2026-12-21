@@ -1,7 +1,7 @@
 // App shell: screens, start menu, permission, lobby. Creates a Game when the match starts.
 import { store } from './storage.js';
 import { unlockAudio, setSound, sfx } from './audio.js';
-import { Camera, keepAwake, goLandscapeFullscreen, exitFullscreen, isMobile } from './camera.js';
+import { Camera, keepAwake, goLandscapeFullscreen, exitFullscreen, isMobile, isFullscreen, canFullscreen } from './camera.js';
 import { PeerNet, PracticeNet } from './net.js';
 import { Game } from './game.js';
 import { esc } from './hud.js';
@@ -166,6 +166,15 @@ function exitGame() {
 }
 
 $('btn-menu').onclick = () => $('menu-overlay').classList.remove('hidden');
+// full screen: a real tap is needed, so it's a button (and also the first tap in the game)
+$('btn-fs').onclick = (e) => {
+  e.stopPropagation();
+  if (canFullscreen()) goLandscapeFullscreen();
+  else $('fs-help').classList.remove('hidden');      // iPhone: explain "Add to Home Screen"
+};
+$('btn-fs-ok').onclick = () => $('fs-help').classList.add('hidden');
+$('screen-game').addEventListener('pointerdown', () => { if (canFullscreen() && !isFullscreen() && isMobile()) goLandscapeFullscreen(); }, { capture: true });
+document.body.classList.toggle('is-fs', isFullscreen());
 $('btn-resume').onclick = () => $('menu-overlay').classList.add('hidden');
 $('btn-quit').onclick = exitGame;
 $('btn-exit').onclick = exitGame;

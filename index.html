@@ -141,7 +141,7 @@
       <div id="hud-score"><span id="sc-me">0</span><em>:</em><span id="sc-op">0</span></div>
     </div>
     <div class="hud-tr">
-      <button id="btn-menu" class="icon-btn" aria-label="תפריט">II</button>
+      <div class="row-btns"><button id="btn-fs" class="icon-btn" aria-label="מסך מלא">⛶</button><button id="btn-menu" class="icon-btn" aria-label="תפריט">II</button></div>
       <div id="killfeed"></div>
     </div>
 
@@ -196,6 +196,18 @@
       <button id="btn-resume" class="btn primary">המשך</button>
       <button id="btn-quit" class="btn ghost">צא מהמשחק</button>
     </div>
+  </div>
+
+  <!-- how to get a real full screen on iPhone (Safari can't hide its bars from a web page) -->
+  <div id="fs-help" class="overlay hidden">
+    <div class="ro-title small">מסך מלא באייפון</div>
+    <ol class="fs-steps">
+      <li>פתחו את הקישור ב<b>ספארי</b>.</li>
+      <li>לחצו על כפתור <b>השיתוף</b> (ריבוע עם חץ למעלה).</li>
+      <li>בחרו <b>"הוסף למסך הבית"</b>.</li>
+      <li>מעכשיו פתחו את המשחק מהאייקון <b>TAG OPS</b> במסך הבית: הוא נפתח במסך מלא, בלי שורת הכתובת.</li>
+    </ol>
+    <button id="btn-fs-ok" class="btn primary">הבנתי</button>
   </div>
 
   <div id="loading-ai" class="loading-ai hidden"><span class="spin"></span>טוען זיהוי שחקנים…</div>
