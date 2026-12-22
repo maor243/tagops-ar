@@ -6,7 +6,7 @@ export class Camera {
     this.stop();
     // On a phone/tablet we ALWAYS use the rear camera, whatever the desktop-test setting says.
     const useRear = !desktopTest || isMobile();
-    const size = { width: { ideal: 1280 }, height: { ideal: 720 } };
+    const size = { width: { ideal: 1920 }, height: { ideal: 1080 } };   // full HD: a far phone needs every pixel
     const tries = useRear
       ? [
           { video: { facingMode: { exact: 'environment' }, ...size } },

@@ -28,11 +28,11 @@ export class Game {
     document.body.classList.toggle('drone-mode', !!this.drones);
     this.detector = new Detector(camera.video);
     this.pickups = new PickupManager(this);   // V2 hook
-    this.people = []; this.lastFrame = performance.now(); this.running = true;
+    this.lastFrame = performance.now(); this.running = true;
     this._wire();
     this.view.setWeapon('rifle');
     this.hud.health(this.me.health); this.hud.ammo(this.arsenal); this._players();
-    if (!this.drones) this._initDetector();   // drone practice needs no person detection
+    if (!this.drones) this._initDetector();   // drone practice needs no phone detection
     requestAnimationFrame(this._loop);
   }
 
@@ -43,7 +43,7 @@ export class Game {
     $('loading-ai').classList.remove('hidden');
     const ok = await this.detector.init();
     $('loading-ai').classList.add('hidden');
-    if (!ok) this.hud.center('זיהוי השחקנים לא נטען', 4000);
+    if (!ok && this.running) this.hud.center('זיהוי הטלפונים לא נטען. בדקו את האינטרנט ונסו שוב', 4000);
   }
 
   // ---------------- wiring ----------------
@@ -146,11 +146,7 @@ export class Game {
     this.fx.tracer(m.x, m.y, sx, sy);
     let zone = null;
     if (this.drones) zone = this.drones.shoot(sx, sy, w);
-    else {
-      this.detector.forShot();
-      const L = this.cam.layout();
-      zone = this.detector.hitTestAll(this.cam.toVideo(sx, sy), L.vw / L.vh)?.zone || null;
-    }
+    else if (this.detector.hit(this.cam.toVideo(sx, sy))) zone = 'phone';
     this.fx.impact(sx, sy, zone === 'head' ? 'head' : zone ? 'hit' : 'miss');
     if (!zone) return;
     const head = zone === 'head';
@@ -158,7 +154,7 @@ export class Game {
     this.me.stats.hits++; if (head) this.me.stats.heads++;
     this.me.stats.dmg += Math.min(dmg, this.op.hp + this.op.shield);
     this.hud.hitMarker(head); sfx.hit(head); navigator.vibrate?.(head ? 35 : 18);
-    if (!this.drones) this.net.send({ t: 'hit', dmg, head, w: w.def.id, by: this.me.name });
+    if (!this.drones) this.net.send({ t: 'hit', dmg, w: w.def.id, by: this.me.name });
   }
   _muzzle() {
     if (this.arsenal.ads) return { x: innerWidth / 2, y: innerHeight / 2 + 26 };
@@ -181,13 +177,13 @@ export class Game {
         this.net.send({ t: 'state', ...this.me.health.snapshot() });
         if (res.died) {
           this._setFireOff();
-          const dead = { t: 'dead', by: m.by, head: !!m.head };
-          if (this.isHost) this._hostResolve(this.opRole, 'kill', !!m.head);
+          const dead = { t: 'dead', by: m.by };
+          if (this.isHost) this._hostResolve(this.opRole, 'kill');
           else this.net.send(dead);
         }
         break;
       }
-      case 'dead': if (this.isHost) { this.op.hp = 0; this._hostResolve(this.role, 'kill', !!m.head); } break;
+      case 'dead': if (this.isHost) { this.op.hp = 0; this._hostResolve(this.role, 'kill'); } break;
       case 'matchStart': this._onMatchStart(); break;
       case 'roundStart': this._onRoundStart(m.n, m.scores); break;
       case 'roundEnd': this._onRoundEnd(m); break;
@@ -210,12 +206,12 @@ export class Game {
     const msg = { t: 'roundStart', n: this.round, scores: this.scores };
     this.net.send(msg); this._onRoundStart(msg.n, msg.scores);
   }
-  _hostResolve(winnerRole, reason, head) {
+  _hostResolve(winnerRole, reason) {
     if (this.state !== 'live' && this.state !== 'countdown') return;
     if (winnerRole) this.scores[winnerRole]++;
     const name = (r) => r === this.role ? this.me.name : this.op.name;
     const msg = {
-      t: 'roundEnd', winner: winnerRole, reason, head, scores: { ...this.scores },
+      t: 'roundEnd', winner: winnerRole, reason, scores: { ...this.scores },
       killer: winnerRole ? name(winnerRole) : null, victim: winnerRole ? name(winnerRole === 'host' ? 'guest' : 'host') : null,
       over: Object.values(this.scores).some(s => s >= RULES.roundsToWin),
     };
@@ -225,7 +221,7 @@ export class Game {
   _hostTimeout() {
     const mine = this.me.health.hp + this.me.health.shield, theirs = this.op.hp + this.op.shield;
     const w = mine === theirs ? null : (mine > theirs ? this.role : this.opRole);
-    this._hostResolve(w, 'time', false);
+    this._hostResolve(w, 'time');
   }
 
   // ---------------- round flow (both phones) ----------------
@@ -264,14 +260,14 @@ export class Game {
     this.hud.score(this.scores[this.role], this.scores[this.opRole]); this._players();
     const won = m.winner === this.role, draw = !m.winner;
     if (m.reason === 'kill') {
-      this.hud.kill(m.killer, m.victim, m.head);
+      this.hud.kill(m.killer, m.victim);
       if (won) this.me.stats.kills++;
     }
     const t = $('ro-title');
     t.textContent = draw ? 'תיקו' : won ? 'ניצחון' : 'הפסד';
     t.className = 'ro-title ' + (draw ? '' : won ? 'win' : 'lose');
     $('ro-sub').innerHTML = m.reason === 'kill'
-      ? `<b><bdi>${esc(m.killer)}</bdi></b> חיסל את <b><bdi>${esc(m.victim)}</bdi></b>${m.head ? ' בירייה לראש' : ''}`
+      ? `<b><bdi>${esc(m.killer)}</bdi></b> חיסל את <b><bdi>${esc(m.victim)}</bdi></b>`
       : (draw ? 'הזמן נגמר — תיקו' : `הזמן נגמר — ל<b><bdi>${esc(won ? this.me.name : this.op.name)}</bdi></b> נשארו יותר חיים`);
     $('ro-score').innerHTML = `<span class="sc-line"><bdi>${esc(this.me.name)}</bdi><b style="color:var(--amber)">${this.scores[this.role]}</b><em>:</em><b>${this.scores[this.opRole]}</b><bdi>${esc(this.op.name)}</bdi></span>`;
     $('round-overlay').classList.remove('hidden');
@@ -294,9 +290,9 @@ export class Game {
     const t = $('fin-title'); t.textContent = won ? 'ניצחת במשחק' : 'הפסדת במשחק'; t.className = 'ro-title ' + (won ? 'win' : 'lose');
     const row = (name, score, s, me) => {
       const acc = s && s.shots ? Math.round(s.hits / s.shots * 100) + '%' : '—';
-      return `<tr class="${me ? 'me' : ''}"><td><bdi>${esc(name)}</bdi></td><td>${score}</td><td>${s ? s.kills : '—'}</td><td>${s ? s.dmg : '—'}</td><td>${acc}</td><td>${s ? s.heads : '—'}</td></tr>`;
+      return `<tr class="${me ? 'me' : ''}"><td><bdi>${esc(name)}</bdi></td><td>${score}</td><td>${s ? s.kills : '—'}</td><td>${s ? s.dmg : '—'}</td><td>${acc}</td></tr>`;
     };
-    $('fin-table').innerHTML = `<tr><th>שחקן</th><th>סיבובים</th><th>חיסולים</th><th>נזק</th><th>דיוק</th><th>פגיעות ראש</th></tr>` +
+    $('fin-table').innerHTML = `<tr><th>שחקן</th><th>סיבובים</th><th>חיסולים</th><th>נזק</th><th>דיוק</th></tr>` +
       row(this.me.name, this.scores[this.role], this.me.stats, true) +
       row(this.op.name, this.scores[this.opRole], this.op.stats, false);
     ov.classList.remove('hidden');
@@ -327,31 +323,23 @@ export class Game {
     const R = this.arsenal.reloading;
     this.hud.reloadProgress(R ? (now - R.start) / (R.until - R.start) : null);
 
-    // target highlight (light detection loop)
-    this.people = this.detector.ready ? this.detector.tick(now) : [];
-    const L = this.cam.layout(), aspect = L.vw / L.vh;
-    const center = this.cam.toVideo(innerWidth / 2, innerHeight / 2);
-    const onTgt = this.detector.hitTestAll(center, aspect);
-    const phones = (this.detector.objects || []).filter(o => o.label === 'cell phone').map(o => {
-      const a = this.cam.toScreen(o.x0, o.y0), b = this.cam.toScreen(o.x1, o.y1);
-      return { x0: Math.min(a.x, b.x), x1: Math.max(a.x, b.x), y0: a.y, y1: b.y, phone: true };
-    });
-    const boxes = this.people.map(p => {
-      const a = this.cam.toScreen(p.box.x0, p.box.y0), b = this.cam.toScreen(p.box.x1, p.box.y1);
-      const hc = p.head.r ? this.cam.toScreen(p.head.x, p.head.y) : null;
-      const hr = p.head.r * L.dh;
-      return { x0: Math.min(a.x, b.x), x1: Math.max(a.x, b.x), y0: a.y, y1: b.y,
-        head: hc ? { x: hc.x, y: hc.y, r: hr } : null, hot: onTgt && onTgt.person === p, p };
-    });
-    const canvas = $('fx-canvas');
-    const g = drawTargets(canvas, this.state === 'live' || this.state === 'countdown' ? boxes.concat(phones) : []);
-    if (this.drones) { this.drones.update(dt, now); this.drones.render(g, now); }
+    // the only target in a match is the opponent's phone
+    const canvas = $('fx-canvas'), playing = this.state === 'live' || this.state === 'countdown';
+    let box = null, onTgt = false;
+    if (!this.drones) {
+      const aim = this.cam.toVideo(innerWidth / 2, innerHeight / 2);
+      const ph = this.detector.tick(now, aim);
+      onTgt = this.detector.hit(aim);
+      if (ph && playing) {
+        const a = this.cam.toScreen(ph.x0, ph.y0), b = this.cam.toScreen(ph.x1, ph.y1);
+        box = { x0: Math.min(a.x, b.x), x1: Math.max(a.x, b.x), y0: a.y, y1: b.y, hot: onTgt };
+      }
+    }
+    const g = drawTargets(canvas, box ? [box] : []);
+    if (this.drones) { this.drones.update(dt, now); this.drones.render(g, now); onTgt = this.drones.aimed(); }
     this.fx.render(g, now, dt);
-    // name tag over the most central person
-    let best = null, bd = 1e9;
-    for (const b of boxes) { const d = Math.abs((b.x0 + b.x1) / 2 - innerWidth / 2); if (d < bd) { bd = d; best = b; } }
-    this.hud.targetTag(best && this.state !== 'idle' ? { x: (best.x0 + best.x1) / 2, y: best.y0 } : null, this.op.name, this.op.hp, this.op.shield);
-    this.hud.crosshair(this.arsenal.spread(), onTgt || (this.drones && this.drones.aimed(now)));
+    this.hud.targetTag(box && { x: (box.x0 + box.x1) / 2, y: box.y0 }, this.op.name, this.op.hp, this.op.shield);
+    this.hud.crosshair(this.arsenal.spread(), onTgt);
 
     if (this.state === 'live' && !this.drones) {
       const left = (this.roundEndsAt - now) / 1000;
@@ -372,6 +360,7 @@ export class Game {
     ['round-overlay', 'final-overlay', 'menu-overlay'].forEach(id => $(id).classList.add('hidden'));
     this.hud.hideCenter(); clearInterval(this.drones?._t);
     document.body.classList.remove('drone-mode');
+    this.detector.destroy(); $('loading-ai').classList.add('hidden');
     this.net.close(); this.setAds(false);
   }
 }

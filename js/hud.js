@@ -67,8 +67,8 @@ export class Hud {
     while (this.el.feed.children.length > 3) this.el.feed.lastChild.remove();
     setTimeout(() => d.remove(), 6000);
   }
-  kill(killer, victim, head) {
-    this.killfeed(`<b><bdi>${esc(killer)}</bdi></b> חיסל את <span class="v"><bdi>${esc(victim)}</bdi></span>${head ? ' ◎' : ''}`);
+  kill(killer, victim) {
+    this.killfeed(`<b><bdi>${esc(killer)}</bdi></b> חיסל את <span class="v"><bdi>${esc(victim)}</bdi></span>`);
   }
 
   hitMarker(head) {
@@ -84,7 +84,7 @@ export class Hud {
   }
   hideCenter() { this.el.center.classList.add('hidden'); }
 
-  /** floating name + bars above the detected opponent */
+  /** floating name + bars above the opponent's phone */
   targetTag(pos, name, hp, shield) {
     const t = this.el.tag;
     if (!pos) { t.classList.add('hidden'); return; }
@@ -102,7 +102,7 @@ export class Hud {
   }
 }
 
-/** draw corner brackets around detected people on the fx canvas */
+/** draw corner brackets around the detected phone on the fx canvas */
 export function drawTargets(canvas, boxes) {
   const dpr = Math.min(2, devicePixelRatio || 1);
   const W = canvas.clientWidth, H = canvas.clientHeight;
@@ -111,14 +111,12 @@ export function drawTargets(canvas, boxes) {
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
   for (const b of boxes) {
     const L = Math.min(26, (b.x1 - b.x0) * 0.25);
-    g.strokeStyle = b.phone ? 'rgba(90,200,255,.85)' : b.hot ? 'rgba(255,70,60,.95)' : 'rgba(255,190,80,.75)';
+    g.strokeStyle = b.hot ? 'rgba(255,70,60,.95)' : 'rgba(90,200,255,.85)';
     g.lineWidth = 3; g.beginPath();
     for (const [x, y, dx, dy] of [[b.x0, b.y0, 1, 1], [b.x1, b.y0, -1, 1], [b.x0, b.y1, 1, -1], [b.x1, b.y1, -1, -1]]) {
       g.moveTo(x + dx * L, y); g.lineTo(x, y); g.lineTo(x, y + dy * L);
     }
     g.stroke();
-    if (b.head) { g.beginPath(); g.arc(b.head.x, b.head.y, b.head.r, 0, Math.PI * 2);
-      g.strokeStyle = 'rgba(255,80,80,.35)'; g.lineWidth = 1.5; g.setLineDash([4, 4]); g.stroke(); g.setLineDash([]); }
   }
   return g;
 }

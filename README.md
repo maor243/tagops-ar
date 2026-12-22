@@ -9,7 +9,7 @@ Open the link on two phones, create/join a room, and tag each other through the 
 | `js/weapons.js` | Weapon logic: ammo, fire rate, reload, spread, switching |
 | `js/weaponView.js`, `js/weaponArt.js` | First-person weapon art, sway, recoil, flash, shells, ADS |
 | `js/health.js` | Damage model (shield first, then HP), heal/addShield for pickups |
-| `js/detection.js` | MediaPipe Pose Landmarker, head/body hit test |
+| `js/detection.js` | Finds the opponent's phone (the only target) in a crop around the crosshair; model runs in `js/detectWorker.js` |
 | `js/net.js` | PeerJS (WebRTC) rooms + local practice bot with the same protocol |
 | `js/hud.js` | HUD, hit markers, damage flash, shield crack, vignette, name tags |
 | `js/game.js` | Match/round flow; host is referee |
