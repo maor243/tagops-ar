@@ -53,6 +53,7 @@ export class Hud {
   score(me, op) { this.el.scMe.textContent = me; this.el.scOp.textContent = op; }
 
   players(list) {
+    this.el.players.classList.toggle('many', list.length > 3);
     this.el.players.innerHTML = list.map(p => `
       <div class="pl ${p.me ? 'me' : ''}"><i class="dot ${p.online ? '' : 'off'}"></i>
         <span class="nm">${esc(p.name)}</span>

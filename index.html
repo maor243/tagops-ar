@@ -54,9 +54,10 @@
       <div class="card">
         <h3>איך משחקים</h3>
         <ol>
-          <li>שחקן אחד לוחץ <b>צור חדר</b>, והשני סורק את ה-QR או מקליד את הקוד.</li>
+          <li>שחקן אחד לוחץ <b>צור חדר</b>, והשאר סורקים את ה-QR או מקלידים את הקוד. אפשר לשחק 2 עד 6 שחקנים.</li>
           <li>מחזיקים את הטלפון לרוחב, מכוונים את הכוונת אל <b>הטלפון של היריב</b> ומחזיקים <b>ירי</b>. כשהטלפון נקלט מופיעה סביבו מסגרת. רק פגיעה בטלפון נחשבת.</li>
           <li><b>כוונת</b> עושה זום ומדייקת את היריות. לא מכסים את גב הטלפון עם הידיים.</li>
+          <li><b>3 שחקנים ומעלה</b>: לפני המשחק כל אחד סורק את הטלפונים של האחרים, וכך המשחק יודע במי פגעתם. עדיף שלכל טלפון יהיה כיסוי בצבע אחר.</li>
           <li><b>אימון סולו</b>: רחפנים נכנסים לחדר. מסתובבים עם הטלפון כדי למצוא אותם (החצים בקצה המסך), וזזים כשהם יורים כדי להתחמק.</li>
           <li>הנזק מוריד קודם את <b>המגן</b> הכחול ואז את <b>החיים</b> הירוקים. הראשון שמנצח ב-3 סיבובים מנצח.</li>
         </ol>
@@ -92,7 +93,7 @@
       <p class="label">קוד חדר</p>
       <div id="lobby-code" class="room-code">-----</div>
       <div id="lobby-qr" class="qr"></div>
-      <p class="small">היריב: סרקו עם מצלמת הטלפון, או הקלידו את הקוד.</p>
+      <p class="small">השאר: סרקו עם מצלמת הטלפון, או הקלידו את הקוד.</p>
     </div>
     <div class="lobby-right">
       <h2>לובי</h2>
@@ -164,6 +165,16 @@
   </div>
 
   <div id="center-msg" class="hidden"></div>
+  <!-- 3+ players: learn how each phone looks before the match -->
+  <div id="scan-box" class="hidden">
+    <div id="scan-title"></div>
+    <div id="scan-bar"><i></i></div>
+    <p id="scan-hint" class="small"></p>
+    <div class="row gap center">
+      <button id="btn-scan" class="btn primary">סריקה</button>
+      <button id="btn-scan-skip" class="btn ghost">דלג</button>
+    </div>
+  </div>
 
   <!-- round result -->
   <div id="round-overlay" class="overlay hidden">
@@ -187,13 +198,14 @@
   <!-- pause menu -->
   <div id="menu-overlay" class="overlay hidden">
     <div class="ro-title small">הפסקה</div>
-    <p class="small">שימו לב: המשחק ממשיך לרוץ אצל היריב.</p>
+    <p class="small">שימו לב: המשחק ממשיך לרוץ אצל האחרים.</p>
     <div class="toggles inline">
       <label class="tgl"><input type="checkbox" id="opt-sound-2" checked><span></span>צליל</label>
       <label class="tgl"><input type="checkbox" id="opt-tapfire-2"><span></span>נגיעה = ירי</label>
     </div>
     <div class="row gap center">
       <button id="btn-resume" class="btn primary">המשך</button>
+      <button id="btn-rescan" class="btn ghost">סריקת טלפונים מחדש</button>
       <button id="btn-quit" class="btn ghost">צא מהמשחק</button>
     </div>
   </div>

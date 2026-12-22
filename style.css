@@ -250,3 +250,25 @@ body.tapfire .ctl.fire{opacity:.55}
 #btn-fs{font-size:20px;letter-spacing:0}
 body.is-fs #btn-fs{display:none}
 .fs-steps{max-width:460px;text-align:right;line-height:1.7;margin:10px auto 16px;padding-inline-start:22px}
+
+#scan-box{position:absolute;left:50%;bottom:calc(8px + var(--safe-b));transform:translateX(-50%);width:min(520px,70vw);padding:10px 16px;border-radius:14px;border:1px solid var(--line);background:rgba(10,14,18,.86);text-align:center;z-index:30}
+#scan-title{font-size:20px;font-weight:800}
+#scan-hint{margin:6px 0 8px}
+#scan-bar{height:8px;border-radius:4px;background:rgba(255,255,255,.14);margin-top:8px;overflow:hidden}
+#scan-bar i{display:block;height:100%;width:0;background:var(--amber);transition:width .15s}
+#scan-box .btn{padding:8px 22px;font-size:17px;min-height:0}
+#scan-box .btn:disabled{opacity:.4}
+body.scanning #weapon-rig,body.scanning #ads-rig,body.scanning .ctl,body.scanning .hud-bc,body.scanning .hud-bl{visibility:hidden}
+#player-list.many .pl{padding-top:2px;padding-bottom:2px;font-size:13px}
+.lobby-right #lobby-players li{padding:8px 14px;font-size:18px;margin-bottom:6px}
+.sc-line{flex-wrap:wrap;justify-content:center}
+#center-msg{max-width:80vw;text-align:center}
+
+/* lobby with many players must fit a phone held sideways */
+#screen-lobby{overflow-y:auto}
+.lobby-wrap{height:auto;min-height:100%}
+.lobby-right{width:min(420px,48vw)}
+#lobby-players{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.lobby-right #lobby-players li{margin:0;font-size:16px;padding:7px 10px}
+.lobby-right #lobby-players li em{font-size:12px}
+@media (max-height:480px){.lobby-right .btn{padding:9px 16px}.lobby-wrap{padding-top:8px;padding-bottom:8px}#scan-hint{margin:4px 0 6px;font-size:13px}#scan-box .btn{padding:6px 22px}}

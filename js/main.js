@@ -10,7 +10,7 @@ import { ViewTracker } from './orientation.js';
 const $ = (id) => document.getElementById(id);
 const camera = new Camera($('cam'));
 let viewTracker = null;
-let net = null, game = null, pendingAction = null, opName = null, playerName = '';
+let net = null, game = null, pendingAction = null, playerName = '';
 
 // ---------- screens ----------
 function show(id) {
@@ -93,17 +93,18 @@ async function afterCamera() {
   goLandscapeFullscreen();
   $('btn-start-match').classList.add('hidden');
   $('lobby-qr').innerHTML = ''; $('lobby-code').textContent = '·····';
-  net?.close(); net = new PeerNet(); opName = null;
+  net?.close(); net = new PeerNet(playerName);
   renderLobby();
-  net.on('msg', lobbyMsg);
-  net.on('open', () => net.send({ t: 'hello', name: playerName }));
-  net.on('peerLeft', () => { if (!game) { opName = null; renderLobby(); $('lobby-status').textContent = 'היריב יצא. ממתינים…'; } });
+  let count = 0;
+  net.on('roster', (players) => { if (!game) { if (players.length > count && count) sfx.join(); count = players.length; renderLobby(); } });
+  net.on('msg', (m) => { if (m.t === 'go' && !game) startGame(); });
+  net.on('closed', () => { if (!game) $('lobby-status').textContent = 'המארח סגר את החדר.'; });
   net.on('error', (e) => { if (!game) $('lobby-status').textContent = e.message || String(e.type || e); });
   try {
     if (action === 'create') {
       const c = await net.host();
       $('lobby-code').textContent = c; renderQR(c);
-      $('lobby-status').textContent = 'ממתינים שהיריב יצטרף…';
+      $('lobby-status').textContent = 'ממתינים לשחקנים…';
     } else {
       $('lobby-code').textContent = code.toUpperCase(); renderQR(code.toUpperCase());
       $('lobby-status').textContent = 'מצטרף לחדר…';
@@ -113,19 +114,18 @@ async function afterCamera() {
   } catch (e) { $('lobby-status').textContent = e.message || 'החיבור נכשל.'; }
 }
 
-function lobbyMsg(m) {
-  if (m.t === 'hello') { opName = String(m.name || 'יריב').slice(0, 12); sfx.join(); renderLobby(); }
-  if (m.t === 'go' && !game) startGame();
-}
-
 function renderLobby() {
-  const me = playerName;
-  const rows = [`<li>${esc(me)} <em>${net?.role === 'host' ? 'מארח · אתה' : 'אתה'}</em></li>`];
-  rows.push(opName ? `<li>${esc(opName)} <em>${net?.role === 'host' ? 'הצטרף' : 'מארח'}</em></li>` : `<li style="opacity:.5">ממתינים לשחקן… <em></em></li>`);
-  $('lobby-players').innerHTML = rows.join('');
-  const canStart = net?.role === 'host' && opName;
+  const host = net?.role === 'host', list = net?.players.length ? net.players : [{ id: null, name: playerName }];
+  $('lobby-players').innerHTML = list.map(p => {
+    const notes = [p.id === 'p0' ? 'מארח' : '', p.id === net?.id ? 'אתה' : ''].filter(Boolean).join(' · ');
+    return `<li><bdi>${esc(p.name)}</bdi> <em>${notes}</em></li>`;
+  }).join('') + (list.length < 2 ? `<li style="opacity:.5">ממתינים לשחקנים…</li>` : '');
+  const canStart = host && list.length > 1;
   $('btn-start-match').classList.toggle('hidden', !canStart);
-  if (canStart) $('lobby-status').textContent = 'מוכנים! התפזרו בבית ולחצו התחל משחק.';
+  if (canStart) $('lobby-status').textContent = list.length > 2
+    ? `${list.length} שחקנים. עמדו יחד: אחרי ההתחלה כל אחד סורק את הטלפונים של האחרים.`
+    : 'מוכנים! אפשר להתחיל, או לחכות לעוד שחקנים.';
+  else if (host) $('lobby-status').textContent = 'ממתינים לשחקנים…';
 }
 
 function renderQR(code) {
@@ -135,7 +135,7 @@ function renderQR(code) {
   $('lobby-qr').innerHTML = q.createImgTag(5, 0);
 }
 
-$('btn-start-match').onclick = () => { unlockAudio(); net.send({ t: 'go' }); startGame(); };
+$('btn-start-match').onclick = () => { unlockAudio(); net.locked = true; net.send({ t: 'go' }); startGame(); };
 $('btn-leave-lobby').onclick = () => { net?.close(); net = null; exitFullscreen(); show('screen-start'); };
 
 // ---------- game ----------
@@ -143,19 +143,17 @@ function startGame() {
   show('screen-game');
   goLandscapeFullscreen(); keepAwake(true);
   camera.video.play().catch(() => {});
-  net.off('msg', lobbyMsg);
-  game = new Game({ camera, net, myName: playerName, opName, onExit: exitGame });
+  game = new Game({ camera, net, onExit: exitGame });
   if (net.role === 'host') setTimeout(() => game && game.startMatch(), 400);
 }
 
 function startPractice() {
-  net?.close(); net = new PracticeNet(); opName = 'רחפנים';
+  net?.close(); net = new PracticeNet(playerName);
   show('screen-game');
   goLandscapeFullscreen(); keepAwake(true);
   camera.video.play().catch(() => {});
   viewTracker ||= new ViewTracker();
-  game = new Game({ camera, net, myName: playerName, opName, onExit: exitGame, viewTracker });
-  net.start();
+  game = new Game({ camera, net, onExit: exitGame, viewTracker });
   setTimeout(() => game && game.startMatch(), 300);
 }
 
@@ -165,7 +163,7 @@ function exitGame() {
   show('screen-start');
 }
 
-$('btn-menu').onclick = () => $('menu-overlay').classList.remove('hidden');
+$('btn-menu').onclick = () => { $('btn-rescan').classList.toggle('hidden', !game?.many || !!game?.drones); $('menu-overlay').classList.remove('hidden'); };
 // full screen: a real tap is needed, so it's a button (and also the first tap in the game)
 $('btn-fs').onclick = (e) => {
   e.stopPropagation();
@@ -176,6 +174,7 @@ $('btn-fs-ok').onclick = () => $('fs-help').classList.add('hidden');
 $('screen-game').addEventListener('pointerdown', () => { if (canFullscreen() && !isFullscreen() && isMobile()) goLandscapeFullscreen(); }, { capture: true });
 document.body.classList.toggle('is-fs', isFullscreen());
 $('btn-resume').onclick = () => $('menu-overlay').classList.add('hidden');
+$('btn-rescan').onclick = () => { $('menu-overlay').classList.add('hidden'); if (game?.many && !game.drones) game.startScan(); };
 $('btn-quit').onclick = exitGame;
 $('btn-exit').onclick = exitGame;
 $('btn-rematch').onclick = () => game?.startMatch();

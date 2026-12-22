@@ -1,3 +1,4 @@
+import { colorSig } from './identify.js';
 // Finds the opponent's PHONE in the camera picture. Only a phone can be hit: no faces, no bodies.
 //
 // A phone 3 m away is only ~50 px wide, far too small for the model when it gets the whole picture.
@@ -5,6 +6,8 @@
 // The crop size cycles until a phone is found, then follows that phone.
 const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
 const MODEL = 'https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/float16/1/efficientdet_lite0.tflite';
+
+const SIG_MODEL = 'https://storage.googleapis.com/mediapipe-models/image_embedder/mobilenet_v3_small/float32/1/mobilenet_v3_small.tflite';
 
 const IN = 320;                      // model input size; always the same (changing sizes can crash the model)
 const SCAN = [0.125, 0.22, 0.4];     // crop sizes to try, as a part of the picture width: far, middle, near
@@ -20,6 +23,7 @@ export class Detector {
     this.phone = null;               // { x0,y0,x1,y1 (0..1 of the video), score, seen }
     this._maybe = null; this._scan = 0; this._busy = false; this._id = 0; this._errors = 0;
     this.interval = 60; this.lastRun = 0; this.cost = 0;
+    this.wantSig = false; this.sigState = 'off'; this.onSig = null; this._track = 0; this._looks = 0;   // fingerprints (3+ players)
     this.input = document.createElement('canvas'); this.input.width = this.input.height = IN;
     this.ctx = this.input.getContext('2d', { alpha: false });
     this.ctx.imageSmoothingQuality = 'high';
@@ -33,7 +37,10 @@ export class Detector {
         this.worker = new Worker(new URL('./detectWorker.js', import.meta.url));
         this.worker.onerror = (e) => { console.error('detector worker', e.message); if (!this.ready) done(false); };
         this.worker.onmessage = ({ data }) => {
-          if (data.t === 'ready') done(true);
+          if (data.t === 'ready') { done(true); if (this.wantSig) this._initSig(); }
+          else if (data.t === 'sigReady') this.sigState = 'ready';
+          else if (data.t === 'sigFail') { console.error('fingerprint model', data.msg); this.sigState = 'failed'; }
+          else if (data.t === 'sig') this._onSigResult(data);
           else if (data.t === 'fail') { console.error('detector init', data.msg); done(false); }
           else this._onResult(data);
         };
@@ -41,6 +48,10 @@ export class Detector {
       } catch (e) { console.error(e); done(false); }
     });
   }
+
+  /** Start making a fingerprint of every phone we find; results go to onSig(sig, phone). */
+  enableSigs() { this.wantSig = true; if (this.ready && (this.sigState === 'off' || this.sigState === 'failed')) this._initSig(); }
+  _initSig() { this.sigState = 'loading'; this.worker.postMessage({ t: 'initSig', model: SIG_MODEL }); }
 
   /** Call every frame. `aim` = crosshair position in the video (0..1). Returns the phone or null. */
   tick(now, aim) {
@@ -95,7 +106,33 @@ export class Detector {
       if (again) hit = again;
       else this._maybe = this._maybe ? null : boxes.find(b => b.score >= MAYBE) || null;
     }
-    if (hit) { this._maybe = null; this.phone = { ...hit, seen: j.t }; }
+    if (!hit) return;
+    this._maybe = null;
+    const same = this.phone && near(hit, this.phone, 0.8);
+    if (!same) { this._track++; this._looks = 0; }
+    this.phone = { ...hit, seen: j.t, track: this._track };
+    // a new phone gets a fingerprint on every look, a known one on every third look
+    if (this.sigState === 'ready' && (this.sigAlways || this._looks < 3 || this._looks % 3 === 0)) this._makeSig(this.phone, j);
+    this._looks++;
+  }
+
+  async _makeSig(phone, j) {
+    const f = IN / j.size, x = (phone.x0 * j.vw - j.sx) * f, y = (phone.y0 * j.vh - j.sy) * f;
+    const w = (phone.x1 - phone.x0) * j.vw * f, h = (phone.y1 - phone.y0) * j.vh * f;
+    this._busy = true;                                   // this.input still holds the picture we just looked at
+    try {
+      const color = colorSig(this.input, x, y, w, h);
+      if (!this.sigIn) { this.sigIn = document.createElement('canvas'); this.sigIn.width = this.sigIn.height = 224; }
+      const g = this.sigIn.getContext('2d', { alpha: false });
+      g.fillStyle = '#777'; g.fillRect(0, 0, 224, 224); g.drawImage(this.input, x, y, w, h, 0, 0, 224, 224);
+      const bmp = await createImageBitmap(this.sigIn);
+      this._sigJob = { id: j.id, color, phone };
+      this.worker.postMessage({ t: 'sig', id: j.id, bmp }, [bmp]);
+    } catch (e) { console.warn('fingerprint', e); this._busy = false; }
+  }
+  _onSigResult(m) {
+    const s = this._sigJob; this._busy = false;
+    if (s && s.id === m.id && m.shape) this.onSig?.({ color: s.color, shape: m.shape }, s.phone);
   }
 
   /** Is this point of the video (0..1) on the phone? */
@@ -110,8 +147,8 @@ export class Detector {
 }
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-/** same phone? (centers closer than 1.5 box lengths) */
-function near(a, b) {
-  const L = Math.max(b.x1 - b.x0, b.y1 - b.y0) * 1.5;
+/** same phone? (centers closer than k box lengths) */
+function near(a, b, k = 1.5) {
+  const L = Math.max(b.x1 - b.x0, b.y1 - b.y0) * k;
   return Math.abs(a.x0 + a.x1 - b.x0 - b.x1) / 2 < L && Math.abs(a.y0 + a.y1 - b.y0 - b.y1) / 2 < L;
 }
